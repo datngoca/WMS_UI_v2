@@ -1,95 +1,180 @@
 import * as React from "react";
 import {
-  Search,
+  ArrowRight,
+  Banknote,
+  CreditCard,
+  Layers,
+  Minus,
+  Package,
+  PauseCircle,
+  Plus,
+  QrCode,
+  Receipt,
   ScanBarcode,
   ShoppingBag,
-  Trash2,
-  Plus,
-  Minus,
-  Receipt,
-  Package,
-  Layers,
-  PauseCircle,
   Store,
-  ArrowRight,
-  Coins,
+  Trash2,
   X,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Spinner } from "@/components/ui/spinner";
+import { Button } from "@/components/ui/button";
+import { ConfirmationDialog } from "@/components/ui/dialog/confirmation-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { useNotifications } from "@/components/ui/notifications";
-import { useProducts } from "@/features/products/api/get-products";
+import { SearchInput } from "@/components/ui/search-input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCategories } from "@/features/categories/api/get-categories";
-import { formatCurrency, formatNumberWithDots } from "@/utils/format";
+import { useCreateOrder } from "@/features/orders/api/create-order";
+import { useProducts } from "@/features/products/api/get-products";
+import { useAuthStore } from "@/features/auth/store/auth-store";
 import { cn } from "@/utils/cn";
+import { formatCurrency, formatNumberWithDots } from "@/utils/format";
 import type { Product } from "@/types/api";
 
-import type { PosCartItem, PaymentMethod, PosOrder } from "../types";
-import { PosScannerModal } from "./pos-scanner-modal";
+import type { PaymentMethod, PosCartItem, PosOrder } from "../types";
 import { PosReceiptModal } from "./pos-receipt-modal";
-import { useCreateOrder } from "@/features/orders/api/create-order";
+import { PosScannerModal } from "./pos-scanner-modal";
+
+const PAYMENT_METHODS: {
+  id: PaymentMethod;
+  label: string;
+  shortLabel: string;
+  icon: React.ElementType;
+}[] = [
+  { id: "cash", label: "Tiền mặt", shortLabel: "Tiền mặt", icon: Banknote },
+  { id: "qr", label: "Chuyển khoản QR", shortLabel: "QR", icon: QrCode },
+  { id: "card", label: "Thẻ thanh toán", shortLabel: "Thẻ", icon: CreditCard },
+];
+
+const Panel = ({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) => (
+  <div
+    className={cn(
+      "flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xs",
+      className,
+    )}
+    {...props}
+  />
+);
+
+const SectionHeader = ({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) => (
+  <div
+    className={cn(
+      "flex shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/30 px-3.5 py-3",
+      className,
+    )}
+    {...props}
+  />
+);
+
+const ProductGridSkeleton = () => (
+  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 min-[1700px]:grid-cols-4">
+    {Array.from({ length: 8 }).map((_, index) => (
+      <div
+        key={index}
+        className="space-y-2.5 rounded-xl border border-border bg-card p-3"
+      >
+        <div className="flex gap-2.5">
+          <Skeleton className="size-10 shrink-0 rounded-lg" />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Skeleton className="h-3.5 w-4/5" />
+            <Skeleton className="h-2.5 w-1/2" />
+          </div>
+        </div>
+        <Skeleton className="h-4 w-24" />
+      </div>
+    ))}
+  </div>
+);
 
 export const PosView = () => {
   const { addNotification } = useNotifications();
+  const username = useAuthStore((state) => state.username);
   const createOrderMutation = useCreateOrder();
 
-  // Queries
   const productsQuery = useProducts({ page: 1, size: 200 });
   const categoriesQuery = useCategories({});
 
-  // States
   const [cart, setCart] = React.useState<PosCartItem[]>([]);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [barcodeInput, setBarcodeInput] = React.useState("");
-  const [selectedCategoryId, setSelectedCategoryId] = React.useState<number | null>(null);
+  const [selectedCategoryId, setSelectedCategoryId] = React.useState<
+    number | null
+  >(null);
 
-  const [discountType, setDiscountType] = React.useState<"percent" | "fixed">("percent");
+  const [discountType, setDiscountType] = React.useState<"percent" | "fixed">(
+    "percent",
+  );
   const [discountValue, setDiscountValue] = React.useState<number>(0);
-  const [taxRate] = React.useState<number>(0); // 0%, 8%, 10%
+  const [taxRate] = React.useState<number>(0);
 
-  const [paymentMethod] = React.useState<PaymentMethod>("cash");
-  const [customerMoneyInput, setCustomerMoneyInput] = React.useState<string>("");
-  const [isCustomCustomerMoney, setIsCustomCustomerMoney] = React.useState<boolean>(false);
+  const [paymentMethod, setPaymentMethod] =
+    React.useState<PaymentMethod>("cash");
+  const [customerMoneyInput, setCustomerMoneyInput] =
+    React.useState<string>("");
+  const [isCustomCustomerMoney, setIsCustomCustomerMoney] =
+    React.useState<boolean>(false);
   const customerMoneyInputRef = React.useRef<HTMLInputElement>(null);
 
   const [isScannerOpen, setIsScannerOpen] = React.useState(false);
-  const [completedOrder, setCompletedOrder] = React.useState<PosOrder | null>(null);
-  const [heldOrders, setHeldOrders] = React.useState<{ id: string; time: string; cart: PosCartItem[] }[]>([]);
+  const [completedOrder, setCompletedOrder] = React.useState<PosOrder | null>(
+    null,
+  );
+  const [heldOrders, setHeldOrders] = React.useState<
+    { id: string; time: string; cart: PosCartItem[] }[]
+  >([]);
 
-  // Mobile navigation tab between catalog & cart
-  const [mobileTab, setMobileTab] = React.useState<"catalog" | "cart">("catalog");
+  const [mobileTab, setMobileTab] = React.useState<"catalog" | "cart">(
+    "catalog",
+  );
 
-  const allProducts = productsQuery.data?.data || [];
-  const categories = categoriesQuery.data?.data || [];
+  const allProducts = React.useMemo(
+    () => productsQuery.data?.data ?? [],
+    [productsQuery.data],
+  );
+  const categories = React.useMemo(
+    () => categoriesQuery.data?.data ?? [],
+    [categoriesQuery.data],
+  );
 
-  // Filter products by search and category
   const filteredProducts = React.useMemo(() => {
-    return allProducts.filter((p) => {
+    const keyword = searchQuery.trim().toLowerCase();
+
+    return allProducts.filter((product) => {
       const matchSearch =
-        !searchQuery.trim() ||
-        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.productUnits?.some(
-          (u) =>
-            u.sku?.toLowerCase().includes(searchQuery.toLowerCase())
+        !keyword ||
+        product.name.toLowerCase().includes(keyword) ||
+        product.sku.toLowerCase().includes(keyword) ||
+        product.productUnits?.some((unit) =>
+          unit.sku?.toLowerCase().includes(keyword),
         );
 
       const matchCategory =
         selectedCategoryId === null ||
-        p.categories?.some((c) => c.id === selectedCategoryId);
+        product.categories?.some((category) => category.id === selectedCategoryId);
 
       return matchSearch && matchCategory;
     });
   }, [allProducts, searchQuery, selectedCategoryId]);
 
-  // Audio Beep
+  const cartCount = React.useMemo(
+    () => cart.reduce((sum, item) => sum + item.quantity, 0),
+    [cart],
+  );
+
   const playBeep = () => {
     try {
       const AudioCtx =
         window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
       const ctx = new AudioCtx();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -104,19 +189,20 @@ export const PosView = () => {
       osc.start();
       osc.stop(ctx.currentTime + 0.12);
     } catch {
-      // safe to ignore
+      // Âm thanh chỉ là phản hồi phụ, bỏ qua nếu trình duyệt chặn
     }
   };
 
-  // Add Product to Cart
   const addToCart = React.useCallback(
     (product: Product, specificUnitId?: number) => {
-      // Find default unit (base unit, or specified unit)
       const availableUnits = product.productUnits || [];
       const unit =
         specificUnitId !== undefined
-          ? availableUnits.find((u) => u.unit?.id === specificUnitId || u.id === specificUnitId)
-          : availableUnits.find((u) => u.isBaseUnit) || availableUnits[0];
+          ? availableUnits.find(
+              (item) =>
+                item.unit?.id === specificUnitId || item.id === specificUnitId,
+            )
+          : availableUnits.find((item) => item.isBaseUnit) || availableUnits[0];
 
       const unitId = unit?.unit?.id || unit?.id || 1;
       const unitName = unit?.unit?.name || "Mặc định";
@@ -156,15 +242,14 @@ export const PosView = () => {
     [],
   );
 
-  // Switch Unit for item already in Cart
   const changeCartItemUnit = (cartItemId: string, newUnitId: number) => {
     setCart((prev) => {
-      const item = prev.find((i) => i.id === cartItemId);
+      const item = prev.find((line) => line.id === cartItemId);
       if (!item) return prev;
 
       const product = item.product;
       const newUnit = product.productUnits?.find(
-        (u) => (u.unit?.id || u.id) === newUnitId,
+        (unit) => (unit.unit?.id || unit.id) === newUnitId,
       );
       if (!newUnit) return prev;
 
@@ -173,33 +258,31 @@ export const PosView = () => {
       const newUnitSku = newUnit.sku || product.sku;
       const newCartLineId = `${product.id}-${newUnitId}`;
 
-      // If item with new unit already exists, merge quantities
       const existingNewIndex = prev.findIndex(
-        (i) => i.id === newCartLineId && i.id !== cartItemId,
+        (line) => line.id === newCartLineId && line.id !== cartItemId,
       );
 
       if (existingNewIndex > -1) {
         return prev
-          .filter((i) => i.id !== cartItemId)
-          .map((i, idx) =>
-            idx === existingNewIndex
-              ? { ...i, quantity: i.quantity + item.quantity }
-              : i,
+          .filter((line) => line.id !== cartItemId)
+          .map((line, index) =>
+            index === existingNewIndex
+              ? { ...line, quantity: line.quantity + item.quantity }
+              : line,
           );
       }
 
-      // Otherwise update this item
-      return prev.map((i) =>
-        i.id === cartItemId
+      return prev.map((line) =>
+        line.id === cartItemId
           ? {
-            ...i,
-            id: newCartLineId,
-            unitId: newUnitId,
-            unitName: newUnitName,
-            price: newUnitPrice,
-            sku: newUnitSku,
-          }
-          : i,
+              ...line,
+              id: newCartLineId,
+              unitId: newUnitId,
+              unitName: newUnitName,
+              price: newUnitPrice,
+              sku: newUnitSku,
+            }
+          : line,
       );
     });
   };
@@ -215,6 +298,7 @@ export const PosView = () => {
           return item;
         })
         .filter(Boolean) as PosCartItem[];
+
       if (next.length === 0) {
         setIsCustomCustomerMoney(false);
         setCustomerMoneyInput("");
@@ -224,7 +308,7 @@ export const PosView = () => {
   };
 
   const setExactQuantity = (id: string, qty: number) => {
-    if (isNaN(qty) || qty <= 0) return;
+    if (Number.isNaN(qty) || qty <= 0) return;
     setCart((prev) =>
       prev.map((item) => (item.id === id ? { ...item, quantity: qty } : item)),
     );
@@ -242,20 +326,20 @@ export const PosView = () => {
   };
 
   const clearCart = () => {
-    if (cart.length === 0) return;
-    if (window.confirm("Bạn có chắc muốn xóa toàn bộ sản phẩm trong đơn hàng?")) {
-      setCart([]);
-      setIsCustomCustomerMoney(false);
-      setCustomerMoneyInput("");
-    }
+    setCart([]);
+    setIsCustomCustomerMoney(false);
+    setCustomerMoneyInput("");
+    setDiscountValue(0);
   };
 
-  // Hold current order
   const holdOrder = () => {
     if (cart.length === 0) return;
     const newHold = {
       id: `DH-${Date.now().toString().slice(-4)}`,
-      time: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
+      time: new Date().toLocaleTimeString("vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
       cart: [...cart],
     };
     setHeldOrders((prev) => [...prev, newHold]);
@@ -264,37 +348,36 @@ export const PosView = () => {
     setCustomerMoneyInput("");
     addNotification({
       type: "info",
-      title: `Đã lưu tạm ${newHold.id}`,
+      title: `Đã lưu tạm đơn ${newHold.id}`,
+      message: "Mở lại bất cứ lúc nào từ thanh đơn tạm trong giỏ hàng.",
     });
   };
 
   const resumeHoldOrder = (holdId: string) => {
-    const order = heldOrders.find((o) => o.id === holdId);
+    const order = heldOrders.find((hold) => hold.id === holdId);
     if (!order) return;
     setCart(order.cart);
-    setHeldOrders((prev) => prev.filter((o) => o.id !== holdId));
+    setHeldOrders((prev) => prev.filter((hold) => hold.id !== holdId));
     setMobileTab("cart");
   };
 
-  // Barcode / SKU auto-lookup
   const handleBarcodeLookup = (code: string) => {
     const trimmed = code.trim().toLowerCase();
     if (!trimmed) return;
 
-    // Search product by sku or product unit barcode
     let foundProduct: Product | undefined;
     let foundUnitId: number | undefined;
 
-    for (const p of allProducts) {
-      if (p.sku.toLowerCase() === trimmed) {
-        foundProduct = p;
+    for (const product of allProducts) {
+      if (product.sku.toLowerCase() === trimmed) {
+        foundProduct = product;
         break;
       }
-      const matchingUnit = p.productUnits?.find(
-        (u) =>
-          u.sku?.toLowerCase() === trimmed);
+      const matchingUnit = product.productUnits?.find(
+        (unit) => unit.sku?.toLowerCase() === trimmed,
+      );
       if (matchingUnit) {
-        foundProduct = p;
+        foundProduct = product;
         foundUnitId = matchingUnit.unit?.id || matchingUnit.id;
         break;
       }
@@ -309,23 +392,23 @@ export const PosView = () => {
     } else {
       addNotification({
         type: "warning",
-        title: "Không tìm thấy",
-        message: `Mã "${code}" chưa khớp với sản phẩm nào trong kho`,
+        title: "Không tìm thấy sản phẩm",
+        message: `Mã "${code}" chưa khớp với SKU hoặc mã vạch nào trong kho.`,
       });
     }
   };
 
-  const handleBarcodeSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleBarcodeSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
     if (!barcodeInput.trim()) return;
     handleBarcodeLookup(barcodeInput);
     setBarcodeInput("");
   };
 
-  // Calculations
-  const subtotal = React.useMemo(() => {
-    return cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  }, [cart]);
+  const subtotal = React.useMemo(
+    () => cart.reduce((sum, item) => sum + item.price * item.quantity, 0),
+    [cart],
+  );
 
   const discountAmount = React.useMemo(() => {
     if (discountType === "percent") {
@@ -334,30 +417,37 @@ export const PosView = () => {
     return Math.min(subtotal, Math.max(0, discountValue));
   }, [subtotal, discountType, discountValue]);
 
-  const taxAmount = React.useMemo(() => {
-    return ((subtotal - discountAmount) * taxRate) / 100;
-  }, [subtotal, discountAmount, taxRate]);
+  const taxAmount = React.useMemo(
+    () => ((subtotal - discountAmount) * taxRate) / 100,
+    [subtotal, discountAmount, taxRate],
+  );
 
-  const total = React.useMemo(() => {
-    return Math.max(0, subtotal - discountAmount + taxAmount);
-  }, [subtotal, discountAmount, taxAmount]);
+  const total = React.useMemo(
+    () => Math.max(0, subtotal - discountAmount + taxAmount),
+    [subtotal, discountAmount, taxAmount],
+  );
 
   const effectiveCustomerMoney = React.useMemo(() => {
     if (cart.length === 0 || paymentMethod !== "cash") return total;
     if (isCustomCustomerMoney) {
       if (!customerMoneyInput) return 0;
       const num = Number(customerMoneyInput);
-      return isNaN(num) ? 0 : num;
+      return Number.isNaN(num) ? 0 : num;
     }
     return total;
-  }, [cart.length, paymentMethod, isCustomCustomerMoney, customerMoneyInput, total]);
+  }, [
+    cart.length,
+    paymentMethod,
+    isCustomCustomerMoney,
+    customerMoneyInput,
+    total,
+  ]);
 
   const changeMoney = React.useMemo(() => {
     if (paymentMethod !== "cash") return 0;
     return Math.max(0, effectiveCustomerMoney - total);
   }, [paymentMethod, effectiveCustomerMoney, total]);
 
-  // Dynamic cash suggestions based on total
   const cashSuggestions = React.useMemo(() => {
     if (total <= 0) return [];
     const suggestions = new Set<number>();
@@ -379,12 +469,11 @@ export const PosView = () => {
       suggestions.add(roundMillion + 500000);
     }
     return Array.from(suggestions)
-      .filter((amt) => amt > total)
+      .filter((amount) => amount > total)
       .sort((a, b) => a - b)
       .slice(0, 4);
   }, [total]);
 
-  // Display value for customer money input
   const displayCustomerMoney = React.useMemo(() => {
     if (cart.length === 0) return "";
     if (isCustomCustomerMoney) {
@@ -393,25 +482,31 @@ export const PosView = () => {
     return total > 0 ? formatNumberWithDots(total) : "";
   }, [cart.length, isCustomCustomerMoney, customerMoneyInput, total]);
 
-  const handleCustomerMoneyFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+  const handleCustomerMoneyFocus = (
+    event: React.FocusEvent<HTMLInputElement>,
+  ) => {
     if (!isCustomCustomerMoney) {
       setCustomerMoneyInput(total > 0 ? String(total) : "");
       setIsCustomCustomerMoney(true);
     }
     setTimeout(() => {
-      e.target.select();
+      event.target.select();
     }, 0);
   };
 
-  const handleCustomerMoneyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCustomerMoneyChange = (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     setIsCustomCustomerMoney(true);
-    const inputEl = e.target;
+    const inputEl = event.target;
     const rawValue = inputEl.value;
     const cursorPosition = inputEl.selectionStart || 0;
-    const digitsBeforeCursor = rawValue.slice(0, cursorPosition).replace(/\D/g, "").length;
+    const digitsBeforeCursor = rawValue
+      .slice(0, cursorPosition)
+      .replace(/\D/g, "").length;
 
     const rawDigits = rawValue.replace(/\D/g, "");
-    if (rawDigits.length > 12) return; // Limit to 999 billion VND
+    if (rawDigits.length > 12) return;
 
     setCustomerMoneyInput(rawDigits);
 
@@ -444,12 +539,11 @@ export const PosView = () => {
     setCustomerMoneyInput("");
   };
 
-  const handleSelectCashSuggestion = (amt: number) => {
+  const handleSelectCashSuggestion = (amount: number) => {
     setIsCustomCustomerMoney(true);
-    setCustomerMoneyInput(String(amt));
+    setCustomerMoneyInput(String(amount));
   };
 
-  // Execute Checkout
   const handleCheckout = () => {
     if (cart.length === 0 || createOrderMutation.isPending) return;
 
@@ -457,16 +551,20 @@ export const PosView = () => {
       addNotification({
         type: "error",
         title: "Tiền khách đưa chưa đủ",
-        message: `Thiếu ${formatCurrency(total - effectiveCustomerMoney)}`,
+        message: `Còn thiếu ${formatCurrency(total - effectiveCustomerMoney)}.`,
       });
       return;
     }
+
+    const paymentLabel =
+      PAYMENT_METHODS.find((method) => method.id === paymentMethod)?.label ??
+      "Tiền mặt";
 
     createOrderMutation.mutate(
       {
         data: {
           customerName: "Khách lẻ tại quầy",
-          note: `POS - Thanh toán ${paymentMethod === "cash" ? "tiền mặt" : paymentMethod === "qr" ? "chuyển khoản QR" : "thẻ"}`,
+          note: `POS - Thanh toán ${paymentLabel.toLowerCase()}`,
           items: cart.map((item) => ({
             productId: item.productId,
             quantity: item.quantity,
@@ -475,8 +573,8 @@ export const PosView = () => {
         },
       },
       {
-        onSuccess: (res) => {
-          const savedOrder = res.data;
+        onSuccess: (response) => {
+          const savedOrder = response.data;
           const orderNumber =
             savedOrder?.orderCode || `HD-${Date.now().toString().slice(-6)}`;
           const newOrder: PosOrder = {
@@ -493,9 +591,10 @@ export const PosView = () => {
             taxAmount,
             total,
             paymentMethod,
-            customerMoney: paymentMethod === "cash" ? effectiveCustomerMoney : total,
+            customerMoney:
+              paymentMethod === "cash" ? effectiveCustomerMoney : total,
             changeMoney,
-            cashierName: "Admin Harry Ngoc",
+            cashierName: username || "Thu ngân",
           };
 
           setCompletedOrder(newOrder);
@@ -514,626 +613,754 @@ export const PosView = () => {
     setIsCustomCustomerMoney(false);
     setCustomerMoneyInput("");
     setDiscountValue(0);
+    setPaymentMethod("cash");
   };
 
-  return (
-    <div className="flex flex-col lg:flex-row gap-2 sm:gap-4 h-full flex-1 min-h-0 overflow-hidden">
-      {/* Mobile Top Navigation Tabs */}
-      <div className="lg:hidden flex items-center justify-between p-1 bg-slate-200/80 rounded-xl flex-shrink-0">
-        <button
-          type="button"
-          onClick={() => setMobileTab("catalog")}
-          className={cn(
-            "flex-1 py-1.5 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all",
-            mobileTab === "catalog"
-              ? "bg-white text-primary shadow-xs"
-              : "text-muted-foreground",
-          )}
-        >
-          <Store className="size-3.5" />
-          <span>Chọn hàng ({filteredProducts.length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileTab("cart")}
-          className={cn(
-            "flex-1 py-1.5 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all relative",
-            mobileTab === "cart"
-              ? "bg-white text-primary shadow-xs"
-              : "text-muted-foreground",
-          )}
-        >
-          <ShoppingBag className="size-3.5" />
-          <span>Giỏ hàng</span>
-          {cart.length > 0 && (
-            <span className="size-4.5 min-w-4.5 px-1 rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold">
-              {cart.reduce((s, i) => s + i.quantity, 0)}
-            </span>
-          )}
-        </button>
-      </div>
+  const isFiltered = Boolean(searchQuery.trim() || selectedCategoryId !== null);
+  const resetFilters = () => {
+    setSearchQuery("");
+    setSelectedCategoryId(null);
+  };
 
-      {/* ========================================================================= */}
-      {/* LEFT COLUMN: PRODUCT CATALOG (Hidden on mobile if cart tab is active)     */}
-      {/* ========================================================================= */}
-      <div
-        className={cn(
-          "flex-1 flex-col bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden flex min-h-0 lg:h-full",
-          mobileTab === "cart" && "hidden lg:flex",
-        )}
-      >
-        {/* Top Controls Bar */}
-        <div className="p-2.5 sm:p-3.5 border-b border-slate-100 space-y-2 sm:space-y-3 bg-slate-50/40 flex-shrink-0">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5">
-            {/* Search Input */}
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground/60" />
+  const catalog = (
+    <Panel
+      className={cn(
+        "flex-1",
+        mobileTab === "cart" ? "hidden lg:flex" : "flex",
+      )}
+    >
+      {/* Toolbar */}
+      <div className="shrink-0 space-y-2.5 border-b border-border bg-muted/20 p-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Tìm tên hoặc mã SKU sản phẩm..."
+            ariaLabel="Tìm sản phẩm trong danh mục bán hàng"
+            className="sm:max-w-none sm:flex-1"
+          />
+
+          <form
+            onSubmit={handleBarcodeSubmit}
+            className="flex items-center gap-2"
+          >
+            <div className="relative flex-1 sm:flex-initial">
+              <ScanBarcode
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
               <input
                 type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm tên, mã SKU hoặc phân loại..."
-                className="h-9 sm:h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-xs shadow-2xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                value={barcodeInput}
+                onChange={(event) => setBarcodeInput(event.target.value)}
+                placeholder="Quét mã vạch..."
+                aria-label="Ô nhập mã vạch"
+                className="h-9 w-full rounded-md border border-input bg-card pl-9 pr-3 font-mono text-sm text-foreground shadow-2xs transition-colors placeholder:font-sans placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-52"
               />
             </div>
 
-            {/* Quick Barcode Scanner Input */}
-            <form
-              onSubmit={handleBarcodeSubmit}
-              className="flex items-center gap-1.5 flex-shrink-0"
-            >
-              <div className="relative flex-1 sm:flex-initial">
-                <ScanBarcode className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground/60" />
-                <input
-                  type="text"
-                  value={barcodeInput}
-                  onChange={(e) => setBarcodeInput(e.target.value)}
-                  placeholder="Quét mã vạch USB..."
-                  className="h-9 sm:h-10 w-full sm:w-48 rounded-xl border border-slate-200 bg-white pl-8 pr-2.5 text-xs shadow-2xs font-mono placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
-                />
-              </div>
-
-              {/* Camera Scanner Button */}
-              <Button
-                type="button"
-                onClick={() => setIsScannerOpen(true)}
-                className="h-9 sm:h-10 px-3 rounded-xl bg-primary text-white hover:bg-primary/90 flex items-center gap-1.5 text-xs font-medium cursor-pointer shadow-2xs flex-shrink-0"
-                title="Mở Camera quét mã vạch / QR"
-              >
-                <ScanBarcode className="size-4" />
-                <span className="hidden sm:inline">Camera</span>
-              </Button>
-            </form>
-          </div>
-
-          {/* Category Chips Bar */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none flex-shrink-0">
-            <button
+            <Button
               type="button"
-              onClick={() => setSelectedCategoryId(null)}
-              className={cn(
-                "px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer",
-                selectedCategoryId === null
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80",
-              )}
+              variant="outline"
+              onClick={() => setIsScannerOpen(true)}
+              className="h-9 shrink-0 gap-2 px-2.5"
+              title="Mở camera quét mã vạch / QR"
+              aria-label="Mở camera quét mã vạch"
             >
-              Tất cả ({allProducts.length})
-            </button>
-
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setSelectedCategoryId(cat.id)}
-                className={cn(
-                  "px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer",
-                  selectedCategoryId === cat.id
-                    ? "bg-primary text-white shadow-xs"
-                    : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80",
-                )}
-              >
-                {cat.name}
-              </button>
-            ))}
-          </div>
+              <ScanBarcode className="size-4" />
+              <span className="hidden sm:inline">Camera</span>
+            </Button>
+          </form>
         </div>
 
-        {/* Products Grid */}
-        <div className="flex-1 p-2.5 sm:p-3.5 overflow-y-auto bg-slate-50/20 min-h-0">
-          {productsQuery.isLoading ? (
-            <div className="flex flex-col items-center justify-center h-64 gap-2 text-muted-foreground">
-              <Spinner size="lg" />
-              <span className="text-xs">Đang tải danh mục sản phẩm...</span>
-            </div>
-          ) : filteredProducts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-64 text-center p-6 bg-white rounded-xl border border-dashed border-slate-200">
-              <Package className="size-12 text-slate-300 mb-2" />
-              <p className="text-sm font-semibold text-slate-700">
-                Không tìm thấy sản phẩm
-              </p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Thử đổi từ khóa tìm kiếm hoặc chọn danh mục khác
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3">
-              {filteredProducts.map((product) => {
-                const baseUnit =
-                  product.productUnits?.find((u) => u.isBaseUnit) ||
-                  product.productUnits?.[0];
-                const price = baseUnit?.price ?? 0;
-                const unitName = baseUnit?.unit?.name || "Đơn vị";
-                const totalUnits = product.productUnits?.length || 0;
+        {/* Category chips */}
+        <div
+          role="group"
+          aria-label="Lọc sản phẩm theo danh mục"
+          className="scrollbar-none -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5"
+        >
+          <button
+            type="button"
+            onClick={() => setSelectedCategoryId(null)}
+            aria-pressed={selectedCategoryId === null}
+            className={cn(
+              "inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+              selectedCategoryId === null
+                ? "border-primary bg-primary text-primary-foreground shadow-2xs"
+                : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+            )}
+          >
+            Tất cả
+            <span
+              className={cn(
+                "rounded px-1 font-mono text-[10px] tabular-nums",
+                selectedCategoryId === null
+                  ? "bg-primary-foreground/15"
+                  : "bg-muted",
+              )}
+            >
+              {allProducts.length}
+            </span>
+          </button>
 
-                // Check if this product is already in cart
-                const cartQty = cart
-                  .filter((i) => i.productId === product.id)
-                  .reduce((s, i) => s + i.quantity, 0);
+          {categories.map((category) => {
+            const isActive = selectedCategoryId === category.id;
+            return (
+              <button
+                key={category.id}
+                type="button"
+                onClick={() => setSelectedCategoryId(category.id)}
+                aria-pressed={isActive}
+                className={cn(
+                  "shrink-0 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+                  isActive
+                    ? "border-primary bg-primary text-primary-foreground shadow-2xs"
+                    : "border-border bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                )}
+              >
+                {category.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-                return (
-                  <div
-                    key={product.id}
-                    onClick={() => addToCart(product)}
-                    className={cn(
-                      "group relative flex flex-col justify-between p-2.5 sm:p-3 rounded-xl border bg-white shadow-2xs hover:shadow-md transition-all cursor-pointer select-none",
-                      cartQty > 0
-                        ? "border-primary/60 ring-1 ring-primary/20 bg-primary/2"
-                        : "border-slate-200/90 hover:border-primary/40",
-                    )}
-                  >
-                    {/* Badge showing items in cart */}
-                    {cartQty > 0 && (
-                      <div className="absolute -top-1.5 -right-1.5 size-5 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center shadow-xs animate-in zoom-in-75">
-                        {cartQty}
-                      </div>
-                    )}
+      {/* Product grid */}
+      <div className="min-h-0 flex-1 overflow-y-auto bg-muted/10 p-3">
+        {productsQuery.isLoading ? (
+          <ProductGridSkeleton />
+        ) : productsQuery.isError ? (
+          <ErrorState
+            title="Không tải được danh mục sản phẩm"
+            message="Không thể lấy danh sách sản phẩm từ máy chủ WMS. Kiểm tra kết nối tới Backend rồi thử lại."
+            onRetry={() => productsQuery.refetch()}
+            isRetrying={productsQuery.isFetching}
+            className="my-4 bg-card"
+          />
+        ) : filteredProducts.length === 0 ? (
+          <EmptyState
+            title="Không tìm thấy sản phẩm"
+            description="Thử từ khóa khác hoặc bỏ bộ lọc danh mục để xem toàn bộ hàng hóa đang bán."
+            isFiltered={isFiltered}
+            onResetFilter={resetFilters}
+            className="my-4 bg-card"
+          />
+        ) : (
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 min-[1700px]:grid-cols-4">
+            {filteredProducts.map((product) => {
+              const baseUnit =
+                product.productUnits?.find((unit) => unit.isBaseUnit) ||
+                product.productUnits?.[0];
+              const price = baseUnit?.price ?? 0;
+              const unitName = baseUnit?.unit?.name || "Đơn vị";
+              const totalUnits = product.productUnits?.length || 0;
+              const imageUrl = baseUnit?.imageUrl || product.imageUrl;
 
-                    <div className="space-y-1.5">
-                      {/* Product Thumbnail / Icon */}
-                      <div className="flex items-center justify-between gap-1">
-                        <div className="size-7 sm:size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
-                          <Package className="size-3.5 sm:size-4" />
-                        </div>
+              const cartQty = cart
+                .filter((item) => item.productId === product.id)
+                .reduce((sum, item) => sum + item.quantity, 0);
+
+              return (
+                <button
+                  key={product.id}
+                  type="button"
+                  onClick={() => addToCart(product)}
+                  aria-label={`Thêm ${product.name} vào đơn`}
+                  className={cn(
+                    "group relative flex flex-col rounded-xl border bg-card p-3 text-left shadow-2xs transition-all",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                    cartQty > 0
+                      ? "border-primary/50 bg-primary/5 ring-1 ring-primary/20"
+                      : "border-border hover:border-primary/40 hover:shadow-sm",
+                  )}
+                >
+                  {cartQty > 0 && (
+                    <span className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-primary font-mono text-[10px] font-bold tabular-nums text-primary-foreground shadow-xs ring-2 ring-card">
+                      {cartQty}
+                    </span>
+                  )}
+
+                  <div className="flex items-start gap-2.5">
+                    <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-primary/10 text-primary">
+                      {imageUrl ? (
+                        <img
+                          src={imageUrl}
+                          alt=""
+                          loading="lazy"
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <Package className="size-5" aria-hidden="true" />
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-foreground transition-colors group-hover:text-primary">
+                        {product.name}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span className="truncate font-mono text-[10px] text-muted-foreground">
+                          {product.sku}
+                        </span>
                         {totalUnits > 1 && (
                           <Badge
-                            variant="secondary"
-                            className="text-[9px] px-1.5 py-0 h-4 bg-slate-100 text-slate-600 gap-0.5"
+                            variant="neutral"
+                            className="gap-0.5 px-1 py-0 text-[10px] font-normal"
                           >
-                            <Layers className="size-2.5" />
+                            <Layers className="size-2.5" aria-hidden="true" />
                             {totalUnits} ĐV
                           </Badge>
                         )}
                       </div>
-
-                      {/* Product Title & SKU */}
-                      <div>
-                        <h4 className="font-semibold text-xs text-slate-900 line-clamp-2 leading-snug group-hover:text-primary transition-colors">
-                          {product.name}
-                        </h4>
-                        <span className="font-mono text-[10px] text-muted-foreground bg-slate-100 px-1 py-0.2 rounded mt-0.5 inline-block">
-                          {product.sku}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Price & Unit Footer */}
-                    <div className="pt-2 sm:pt-2.5 mt-1.5 sm:mt-2 border-t border-slate-100 flex items-baseline justify-between">
-                      <span className="font-bold text-xs text-primary">
-                        {formatCurrency(price)}
-                      </span>
-                      <span className="text-[10px] text-muted-foreground font-medium">
-                        /{unitName}
-                      </span>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
 
-        {/* Quick mobile bottom cart summary bar when items exist */}
-        {cart.length > 0 && (
-          <div className="lg:hidden p-2 px-3 bg-white border-t border-slate-200 flex items-center justify-between gap-2 shadow-xs flex-shrink-0 animate-in slide-in-from-bottom-2">
-            <div className="flex items-center gap-2">
-              <div className="size-7 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs">
-                {cart.reduce((s, i) => s + i.quantity, 0)}
-              </div>
-              <div className="flex flex-col">
-                <span className="text-[10px] text-muted-foreground leading-tight">
-                  Tổng cộng:
-                </span>
-                <span className="text-xs font-bold text-primary leading-tight">
-                  {formatCurrency(total)}
-                </span>
-              </div>
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setMobileTab("cart")}
-              className="h-8 px-3 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-xs cursor-pointer"
-            >
-              <span>Xem giỏ hàng</span>
-              <ArrowRight className="size-3.5" />
-            </Button>
+                  <div className="mt-auto flex items-baseline justify-between gap-2 pt-2.5">
+                    <span className="font-mono text-sm font-bold tabular-nums text-primary">
+                      {formatCurrency(price)}
+                    </span>
+                    <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
+                      /{unitName}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
 
-      {/* ========================================================================= */}
-      {/* RIGHT COLUMN: CART & CHECKOUT (Hidden on mobile if catalog tab is active) */}
-      {/* ========================================================================= */}
-      <div
-        className={cn(
-          "flex-1 lg:flex-initial w-full lg:w-[410px] xl:w-[440px] flex-col bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden flex min-h-0 lg:h-full",
-          mobileTab === "catalog" && "hidden lg:flex",
-        )}
-      >
-        {/* Cart Header */}
-        <div className="p-2.5 sm:p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 flex-shrink-0">
+      {/* Mobile cart summary bar */}
+      {cart.length > 0 && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-card px-3 py-2 lg:hidden">
           <div className="flex items-center gap-2">
-            <div className="size-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center">
-              <ShoppingBag className="size-4" />
-            </div>
-            <div>
-              <h3 className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-                <span>Đơn hàng</span>
-                {cart.length > 0 && (
-                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
-                    {cart.reduce((s, i) => s + i.quantity, 0)} món
-                  </Badge>
-                )}
-              </h3>
-              <p className="text-[10px] text-muted-foreground">
-                Thu ngân: Harry Ngoc
-              </p>
+            <span className="flex size-7 items-center justify-center rounded-full bg-primary/10 font-mono text-xs font-bold tabular-nums text-primary">
+              {cartCount}
+            </span>
+            <div className="flex flex-col leading-tight">
+              <span className="text-[10px] text-muted-foreground">
+                Tổng cộng
+              </span>
+              <span className="font-mono text-sm font-bold tabular-nums text-primary">
+                {formatCurrency(total)}
+              </span>
             </div>
           </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setMobileTab("cart")}
+            className="gap-1.5"
+          >
+            Xem giỏ hàng
+            <ArrowRight className="size-3.5" />
+          </Button>
+        </div>
+      )}
+    </Panel>
+  );
 
-          <div className="flex items-center gap-1">
-            {/* Hold Order Button */}
-            {cart.length > 0 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={holdOrder}
-                className="h-8 px-2 text-xs text-slate-600 hover:text-amber-700 hover:bg-amber-50 cursor-pointer"
-                title="Lưu tạm đơn này"
-              >
-                <PauseCircle className="size-3.5 mr-1" />
-                Lưu tạm
-              </Button>
-            )}
-
-            {/* Clear Cart Button */}
-            {cart.length > 0 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={clearCart}
-                className="h-8 px-2 text-xs text-destructive hover:bg-destructive/10 cursor-pointer"
-                title="Xóa giỏ hàng"
-              >
-                <Trash2 className="size-3.5" />
-              </Button>
-            )}
+  const ticket = (
+    <Panel
+      className={cn(
+        "lg:w-[380px] lg:shrink-0 xl:w-[420px]",
+        mobileTab === "catalog" ? "hidden lg:flex" : "flex",
+      )}
+    >
+      {/* Ticket header */}
+      <SectionHeader>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <ShoppingBag className="size-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <h2 className="truncate text-sm font-semibold text-foreground">
+                Đơn hiện tại
+              </h2>
+              {cartCount > 0 && (
+                <Badge variant="secondary" className="font-mono text-[10px]">
+                  {cartCount} món
+                </Badge>
+              )}
+            </div>
+            <p className="truncate text-[11px] text-muted-foreground">
+              Thu ngân: {username || "Chưa đăng nhập"}
+            </p>
           </div>
         </div>
 
-        {/* Held Orders quick bar (if any exist) */}
-        {heldOrders.length > 0 && (
-          <div className="px-3 py-1.5 bg-amber-50/90 border-b border-amber-200/60 flex items-center gap-2 overflow-x-auto">
-            <span className="text-[11px] font-semibold text-amber-800 whitespace-nowrap">
-              Đơn tạm ({heldOrders.length}):
-            </span>
-            <div className="flex gap-1.5">
-              {heldOrders.map((ho) => (
-                <button
-                  key={ho.id}
-                  type="button"
-                  onClick={() => resumeHoldOrder(ho.id)}
-                  className="px-2 py-0.5 rounded bg-white text-amber-900 border border-amber-300 text-[10px] font-medium hover:bg-amber-100 whitespace-nowrap cursor-pointer"
-                >
-                  {ho.id} ({ho.time})
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        <div className="flex shrink-0 items-center gap-0.5">
+          {cart.length > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={holdOrder}
+              className="gap-1.5 px-2 text-xs text-muted-foreground"
+              title="Lưu tạm đơn để xử lý đơn khác"
+            >
+              <PauseCircle className="size-3.5" />
+              <span className="hidden sm:inline">Lưu tạm</span>
+            </Button>
+          )}
 
-        {/* Cart Items List */}
-        <div className="flex-1 overflow-y-auto p-2.5 sm:p-3 space-y-2 sm:space-y-2.5 divide-y divide-slate-100 min-h-0">
-          {cart.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full py-12 text-center text-muted-foreground space-y-2">
-              <ShoppingBag className="size-12 text-slate-200" />
-              <p className="text-xs font-medium">Chưa có sản phẩm nào trong đơn</p>
-              <p className="text-[11px] text-slate-400 max-w-[200px]">
-                Chọn sản phẩm từ danh mục bên trái hoặc quét mã vạch để thêm
-              </p>
-            </div>
-          ) : (
-            cart.map((item) => {
-              const product = item.product;
-              const units = product.productUnits || [];
+          {cart.length > 0 && (
+            <ConfirmationDialog
+              icon="danger"
+              title="Xóa toàn bộ đơn hàng?"
+              body="Tất cả sản phẩm trong đơn hiện tại sẽ bị gỡ bỏ. Thao tác này không thể hoàn tác."
+              cancelButtonText="Giữ lại"
+              isDone={cart.length === 0}
+              confirmButton={
+                <Button variant="destructive" size="sm" onClick={clearCart}>
+                  Xóa đơn
+                </Button>
+              }
+              triggerButton={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  title="Xóa toàn bộ đơn hàng"
+                  aria-label="Xóa toàn bộ đơn hàng"
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              }
+            />
+          )}
+        </div>
+      </SectionHeader>
+
+      {/* Held orders */}
+      {heldOrders.length > 0 && (
+        <div className="shrink-0 border-b border-border bg-warning/10 px-3 py-1.5">
+          <div className="scrollbar-none flex items-center gap-2 overflow-x-auto">
+            <span className="whitespace-nowrap text-[11px] font-semibold text-warning">
+              Đơn tạm ({heldOrders.length})
+            </span>
+            {heldOrders.map((hold) => (
+              <button
+                key={hold.id}
+                type="button"
+                onClick={() => resumeHoldOrder(hold.id)}
+                className="shrink-0 rounded-md border border-warning/40 bg-card px-2 py-0.5 font-mono text-[10px] font-medium text-foreground transition-colors hover:bg-warning/10"
+                title={`Mở lại đơn tạm ${hold.id}`}
+              >
+                {hold.id} · {hold.time}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Cart lines */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-3.5">
+        {cart.length === 0 ? (
+          <EmptyState
+            icon={ShoppingBag}
+            title="Đơn hàng đang trống"
+            description="Chọn sản phẩm ở danh mục bên trái, hoặc quét mã vạch để thêm nhanh vào đơn."
+            className="my-4 border-0 bg-transparent px-2 py-8"
+          />
+        ) : (
+          <ul className="divide-y divide-border">
+            {cart.map((item) => {
+              const units = item.product.productUnits || [];
 
               return (
-                <div key={item.id} className="pt-2 first:pt-0 space-y-1.5">
+                <li key={item.id} className="py-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                      <h4 className="font-semibold text-xs text-slate-900 truncate">
-                        {product.name}
-                      </h4>
-                      <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mt-0.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-semibold text-foreground">
+                        {item.product.name}
+                      </p>
+                      <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                         <span className="font-mono">{item.sku}</span>
-                        <span>•</span>
-                        <span className="font-semibold text-slate-700">
+                        <span aria-hidden="true">•</span>
+                        <span className="font-mono tabular-nums">
                           {formatCurrency(item.price)}
                         </span>
-                      </div>
+                      </p>
                     </div>
 
-                    {/* Remove Item Button */}
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon"
                       onClick={() => removeFromCart(item.id)}
-                      className="p-1 rounded text-slate-400 hover:text-destructive hover:bg-destructive/10 transition-colors"
+                      className="size-7 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      aria-label={`Xóa ${item.product.name} khỏi đơn`}
+                      title="Xóa khỏi đơn"
                     >
                       <Trash2 className="size-3.5" />
-                    </button>
+                    </Button>
                   </div>
 
-                  {/* Unit Selector & Quantity Controls */}
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
-                    {/* Unit Dropdown */}
+                  <div className="mt-2 flex items-center justify-between gap-2">
                     {units.length > 1 ? (
                       <select
                         value={item.unitId}
-                        onChange={(e) =>
-                          changeCartItemUnit(item.id, Number(e.target.value))
+                        onChange={(event) =>
+                          changeCartItemUnit(
+                            item.id,
+                            Number(event.target.value),
+                          )
                         }
-                        className="h-7 text-[11px] font-medium rounded-md border border-slate-200 bg-slate-50 px-1.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary cursor-pointer"
+                        aria-label={`Đơn vị tính của ${item.product.name}`}
+                        className="h-8 w-[104px] shrink-0 cursor-pointer rounded-md border border-input bg-card px-1.5 text-[11px] font-medium text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        {units.map((u) => {
-                          const uId = u.unit?.id || u.id;
+                        {units.map((unit) => {
+                          const unitId = unit.unit?.id || unit.id;
                           return (
-                            <option key={uId} value={uId}>
-                              {u.unit?.name || "ĐV"} ({formatCurrency(u.price)})
+                            <option key={unitId} value={unitId}>
+                              {unit.unit?.name || "ĐV"}
                             </option>
                           );
                         })}
                       </select>
                     ) : (
-                      <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
+                      <span className="rounded-md border border-border bg-muted/50 px-2 py-1 text-[11px] font-medium text-muted-foreground">
                         {item.unitName}
                       </span>
                     )}
 
-                    {/* Quantity Adjustment */}
-                    <div className="flex items-center gap-1">
+                    <div className="inline-flex shrink-0 items-center overflow-hidden rounded-md border border-input bg-card">
                       <button
                         type="button"
                         onClick={() => updateQuantity(item.id, -1)}
-                        className="size-7 rounded-md border border-slate-200 bg-white flex items-center justify-center hover:bg-slate-100 active:scale-95 transition-all cursor-pointer"
+                        aria-label={`Giảm số lượng ${item.product.name}`}
+                        className="flex size-8 items-center justify-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
                       >
-                        <Minus className="size-3 text-slate-700" />
+                        <Minus className="size-3.5" />
                       </button>
                       <input
                         type="number"
                         min={1}
+                        inputMode="numeric"
                         value={item.quantity}
-                        onChange={(e) =>
-                          setExactQuantity(item.id, parseInt(e.target.value, 10))
+                        onChange={(event) =>
+                          setExactQuantity(
+                            item.id,
+                            parseInt(event.target.value, 10),
+                          )
                         }
-                        onFocus={(e) => e.target.select()}
-                        className="h-7 w-10 text-center font-bold text-xs rounded-md border border-slate-200 bg-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                        onFocus={(event) => event.target.select()}
+                        aria-label={`Số lượng ${item.product.name}`}
+                        className="h-8 w-10 border-x border-input bg-transparent text-center font-mono text-xs font-semibold tabular-nums text-foreground focus-visible:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                       />
                       <button
                         type="button"
                         onClick={() => updateQuantity(item.id, 1)}
-                        className="size-7 rounded-md border border-slate-200 bg-white flex items-center justify-center hover:bg-slate-100 active:scale-95 transition-all cursor-pointer"
+                        aria-label={`Tăng số lượng ${item.product.name}`}
+                        className="flex size-8 items-center justify-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
                       >
-                        <Plus className="size-3 text-slate-700" />
+                        <Plus className="size-3.5" />
                       </button>
                     </div>
 
-                    {/* Item Line Total */}
-                    <span className="font-bold text-xs text-slate-900 min-w-[70px] text-right">
+                    <span className="min-w-16 shrink-0 text-right font-mono text-[13px] font-bold tabular-nums text-foreground">
                       {formatCurrency(item.price * item.quantity)}
                     </span>
                   </div>
-                </div>
+                </li>
               );
-            })
-          )}
-        </div>
+            })}
+          </ul>
+        )}
+      </div>
 
-        {/* Order Calculations & Discounts */}
-        <div className="p-2.5 sm:p-3.5 bg-slate-50/70 border-t border-slate-200/80 space-y-1.5 sm:space-y-2 text-xs flex-shrink-0">
-          {/* Subtotal */}
-          <div className="flex justify-between text-muted-foreground">
-            <span>Tạm tính ({cart.reduce((s, i) => s + i.quantity, 0)} món):</span>
-            <span className="font-semibold text-slate-800">
+      {/* Payment & totals */}
+      <div className="shrink-0 space-y-2.5 border-t border-border bg-muted/30 p-3.5">
+        <div className="space-y-1 text-xs">
+          <div className="flex items-center justify-between text-muted-foreground">
+            <span>
+              Tạm tính{" "}
+              {cartCount > 0 && (
+                <span className="font-mono tabular-nums">({cartCount})</span>
+              )}
+            </span>
+            <span className="font-mono font-medium tabular-nums text-foreground">
               {formatCurrency(subtotal)}
             </span>
           </div>
 
-          {/* Discount Field */}
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1">
-              <span className="text-muted-foreground">Giảm giá:</span>
+            <span className="text-muted-foreground">Chiết khấu</span>
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() =>
-                  setDiscountType((t) => (t === "percent" ? "fixed" : "percent"))
+                  setDiscountType((type) =>
+                    type === "percent" ? "fixed" : "percent",
+                  )
                 }
-                className="text-[10px] text-primary hover:underline font-semibold"
+                className="rounded border border-border bg-card px-1.5 py-0.5 text-[10px] font-semibold text-primary transition-colors hover:bg-accent"
+                title="Đổi kiểu chiết khấu (phần trăm / số tiền)"
               >
-                ({discountType === "percent" ? "%" : "VND"})
+                {discountType === "percent" ? "%" : "₫"}
               </button>
-            </div>
-            <div className="flex items-center gap-1">
               <input
                 type="number"
                 min={0}
                 max={discountType === "percent" ? 100 : subtotal}
                 value={discountValue || ""}
-                onChange={(e) => setDiscountValue(Number(e.target.value))}
-                onFocus={(e) => e.target.select()}
+                onChange={(event) =>
+                  setDiscountValue(Number(event.target.value))
+                }
+                onFocus={(event) => event.target.select()}
                 placeholder="0"
-                className="h-6 w-16 text-right px-1.5 text-xs rounded border border-slate-200 bg-white focus-visible:outline-none"
+                aria-label="Giá trị chiết khấu"
+                className="h-7 w-16 rounded border border-input bg-card px-1.5 text-right font-mono text-xs tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
-              <span className="text-[11px] font-medium text-emerald-700">
+              <span className="w-20 text-right font-mono text-[11px] font-semibold tabular-nums text-success">
                 -{formatCurrency(discountAmount)}
               </span>
             </div>
           </div>
+        </div>
 
-          {/* Grand Total */}
-          <div className="flex items-baseline justify-between pt-1.5 border-t border-slate-200">
-            <span className="font-bold text-sm text-slate-900">
-              KHÁCH PHẢI TRẢ:
-            </span>
-            <span className="text-lg font-extrabold text-primary">
-              {formatCurrency(total)}
-            </span>
-          </div>
+        <div className="flex items-baseline justify-between border-t border-border pt-2">
+          <span className="text-sm font-semibold text-foreground">
+            Khách phải trả
+          </span>
+          <span className="font-mono text-xl font-bold tabular-nums text-primary">
+            {formatCurrency(total)}
+          </span>
+        </div>
 
+        {/* Payment method */}
+        <div
+          role="group"
+          aria-label="Hình thức thanh toán"
+          className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-card p-1"
+        >
+          {PAYMENT_METHODS.map((method) => {
+            const Icon = method.icon;
+            const isActive = paymentMethod === method.id;
+            return (
+              <button
+                key={method.id}
+                type="button"
+                onClick={() => setPaymentMethod(method.id)}
+                aria-pressed={isActive}
+                title={method.label}
+                className={cn(
+                  "inline-flex items-center justify-center gap-1.5 rounded-md px-1.5 py-1.5 text-[11px] font-medium transition-colors",
+                  isActive
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                )}
+              >
+                <Icon className="size-3.5" aria-hidden="true" />
+                <span className="truncate">{method.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
 
-          {/* Cash Payment Details */}
-          {paymentMethod === "cash" && (
-            <div className="space-y-2 pt-2 border-t border-slate-200/80 animate-in fade-in">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="pos-customer-money-input"
-                  className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Coins className="size-3.5 text-amber-500" />
-                  <span>Tiền khách đưa:</span>
-                </label>
+        {paymentMethod === "cash" && (
+          <div className="space-y-2 rounded-lg border border-border bg-card p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="pos-customer-money-input"
+                className="text-[11px] font-semibold text-foreground"
+              >
+                Tiền khách đưa
+              </label>
 
-                {/* Input container */}
-                <div className="relative flex items-center">
-                  <input
-                    id="pos-customer-money-input"
-                    ref={customerMoneyInputRef}
-                    type="text"
-                    inputMode="numeric"
-                    value={displayCustomerMoney}
-                    onChange={handleCustomerMoneyChange}
-                    onFocus={handleCustomerMoneyFocus}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleCheckout();
-                      } else if (e.key === "Escape") {
-                        e.preventDefault();
-                        handleSetExactMoney();
-                      }
-                    }}
-                    placeholder="0"
-                    className="h-8 w-36 text-right font-bold text-xs pl-2 pr-7 rounded-lg border border-slate-300 bg-white shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:border-primary transition-all"
-                  />
-                  <span className="absolute right-2 text-[11px] font-medium text-slate-400 pointer-events-none select-none">
-                    ₫
-                  </span>
-                  {isCustomCustomerMoney && customerMoneyInput !== "" && (
-                    <button
-                      type="button"
-                      onClick={handleClearCustomerMoney}
-                      className="absolute right-5 p-0.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                      title="Xóa nhanh (để nhập lại)"
-                    >
-                      <X className="size-3" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Quick Cash Suggestion Chips */}
-              {total > 0 && (
-                <div className="flex items-center gap-1 flex-wrap pt-0.5">
+              <div className="relative flex items-center">
+                <input
+                  id="pos-customer-money-input"
+                  ref={customerMoneyInputRef}
+                  type="text"
+                  inputMode="numeric"
+                  value={displayCustomerMoney}
+                  onChange={handleCustomerMoneyChange}
+                  onFocus={handleCustomerMoneyFocus}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      handleCheckout();
+                    } else if (event.key === "Escape") {
+                      event.preventDefault();
+                      handleSetExactMoney();
+                    }
+                  }}
+                  placeholder="0"
+                  className="h-9 w-36 rounded-md border border-input bg-card pl-2 pr-12 text-right font-mono text-sm font-semibold tabular-nums text-foreground shadow-2xs transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                <span className="pointer-events-none absolute right-2 select-none text-[11px] font-medium text-muted-foreground">
+                  ₫
+                </span>
+                {isCustomCustomerMoney && customerMoneyInput !== "" && (
                   <button
                     type="button"
-                    onClick={handleSetExactMoney}
-                    className={cn(
-                      "px-2 py-0.5 text-[10px] font-semibold rounded-md border transition-all cursor-pointer",
-                      !isCustomCustomerMoney || effectiveCustomerMoney === total
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-300 shadow-2xs"
-                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300",
-                    )}
-                    title="Khách đưa vừa đúng số tiền"
+                    onClick={handleClearCustomerMoney}
+                    aria-label="Xóa số tiền khách đưa"
+                    title="Xóa nhanh để nhập lại"
+                    className="absolute right-6 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
-                    Đủ tiền
+                    <X className="size-3" />
                   </button>
-
-                  {cashSuggestions.map((amt) => {
-                    const isSelected =
-                      isCustomCustomerMoney && effectiveCustomerMoney === amt;
-                    return (
-                      <button
-                        key={amt}
-                        type="button"
-                        onClick={() => handleSelectCashSuggestion(amt)}
-                        className={cn(
-                          "px-2 py-0.5 text-[10px] font-semibold rounded-md border transition-all cursor-pointer",
-                          isSelected
-                            ? "bg-primary text-primary-foreground border-primary shadow-2xs"
-                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300",
-                        )}
-                        title={`Khách đưa ${formatCurrency(amt)}`}
-                      >
-                        {formatNumberWithDots(amt)}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Change calculation */}
-              <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-200/60 font-semibold">
-                <span>
-                  {effectiveCustomerMoney >= total
-                    ? "Tiền thừa trả khách:"
-                    : "Còn thiếu:"}
-                </span>
-                <span
-                  className={
-                    effectiveCustomerMoney >= total
-                      ? "text-emerald-700 font-bold text-sm"
-                      : "text-rose-600 font-semibold text-xs"
-                  }
-                >
-                  {effectiveCustomerMoney >= total
-                    ? formatCurrency(changeMoney)
-                    : `-${formatCurrency(total - effectiveCustomerMoney)}`}
-                </span>
+                )}
               </div>
             </div>
+
+            {total > 0 && (
+              <div className="flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  onClick={handleSetExactMoney}
+                  className={cn(
+                    "rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums transition-colors",
+                    !isCustomCustomerMoney || effectiveCustomerMoney === total
+                      ? "border-success/40 bg-success/10 text-success"
+                      : "border-border bg-card text-muted-foreground hover:border-input hover:text-foreground",
+                  )}
+                  title="Khách đưa vừa đúng số tiền"
+                >
+                  Đủ tiền
+                </button>
+
+                {cashSuggestions.map((amount) => {
+                  const isSelected =
+                    isCustomCustomerMoney && effectiveCustomerMoney === amount;
+                  return (
+                    <button
+                      key={amount}
+                      type="button"
+                      onClick={() => handleSelectCashSuggestion(amount)}
+                      title={`Khách đưa ${formatCurrency(amount)}`}
+                      className={cn(
+                        "rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums transition-colors",
+                        isSelected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-card text-muted-foreground hover:border-input hover:text-foreground",
+                      )}
+                    >
+                      {formatNumberWithDots(amount)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div
+              aria-live="polite"
+              className="flex items-center justify-between border-t border-border pt-2 text-xs"
+            >
+              <span className="text-muted-foreground">
+                {effectiveCustomerMoney >= total
+                  ? "Tiền thừa trả khách"
+                  : "Còn thiếu"}
+              </span>
+              <span
+                className={cn(
+                  "font-mono font-bold tabular-nums",
+                  effectiveCustomerMoney >= total
+                    ? "text-[13px] text-success"
+                    : "text-xs text-destructive",
+                )}
+              >
+                {effectiveCustomerMoney >= total
+                  ? formatCurrency(changeMoney)
+                  : formatCurrency(total - effectiveCustomerMoney)}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {paymentMethod !== "cash" && (
+          <p className="rounded-lg border border-border bg-card px-2.5 py-2 text-[11px] text-muted-foreground">
+            Khách thanh toán{" "}
+            <span className="font-semibold text-foreground">
+              {PAYMENT_METHODS.find((method) => method.id === paymentMethod)
+                ?.label ?? ""}
+            </span>
+            . Sau khi xác nhận, đơn được ghi nhận và tự động trừ tồn kho.
+          </p>
+        )}
+
+        <Button
+          type="button"
+          size="lg"
+          disabled={cart.length === 0 || createOrderMutation.isPending}
+          isLoading={createOrderMutation.isPending}
+          onClick={handleCheckout}
+          className="h-11 w-full gap-2 font-semibold"
+        >
+          {!createOrderMutation.isPending && <Receipt className="size-4" />}
+          Thanh toán
+          <span className="font-mono text-xs font-bold tabular-nums opacity-90">
+            ({formatCurrency(total)})
+          </span>
+        </Button>
+      </div>
+    </Panel>
+  );
+
+  return (
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-3">
+      <div
+        role="tablist"
+        aria-label="Chuyển giữa danh mục và giỏ hàng"
+        className="flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card p-1 lg:hidden"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === "catalog"}
+          onClick={() => setMobileTab("catalog")}
+          className={cn(
+            "inline-flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition-colors",
+            mobileTab === "catalog"
+              ? "bg-primary text-primary-foreground shadow-2xs"
+              : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
           )}
-
-
-
-          {/* Big Checkout Button */}
-          <Button
-            type="button"
-            size="lg"
-            disabled={cart.length === 0 || createOrderMutation.isPending}
-            isLoading={createOrderMutation.isPending}
-            onClick={handleCheckout}
-            className="w-full h-11 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Receipt className="size-4.5" />
-            <span>THANH TOÁN ({formatCurrency(total)})</span>
-            <ArrowRight className="size-4" />
-          </Button>
-        </div>
+        >
+          <Store className="size-3.5" aria-hidden="true" />
+          Chọn hàng
+          <span className="font-mono text-[10px] tabular-nums opacity-80">
+            ({filteredProducts.length})
+          </span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === "cart"}
+          onClick={() => setMobileTab("cart")}
+          className={cn(
+            "inline-flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition-colors",
+            mobileTab === "cart"
+              ? "bg-primary text-primary-foreground shadow-2xs"
+              : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+          )}
+        >
+          <ShoppingBag className="size-3.5" aria-hidden="true" />
+          Giỏ hàng
+          {cartCount > 0 && (
+            <span
+              className={cn(
+                "rounded px-1 font-mono text-[10px] font-bold tabular-nums",
+                mobileTab === "cart"
+                  ? "bg-primary-foreground/15"
+                  : "bg-muted",
+              )}
+            >
+              {cartCount}
+            </span>
+          )}
+        </button>
       </div>
 
-      {/* Barcode Camera & WebSocket Scanner Modal */}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
+        {catalog}
+        {ticket}
+      </div>
+
       <PosScannerModal
         isOpen={isScannerOpen}
         onClose={() => setIsScannerOpen(false)}
@@ -1143,7 +1370,6 @@ export const PosView = () => {
         onScanSuccess={(code) => handleBarcodeLookup(code)}
       />
 
-      {/* Receipt Modal (Appears after checkout) */}
       <PosReceiptModal
         order={completedOrder}
         isOpen={Boolean(completedOrder)}

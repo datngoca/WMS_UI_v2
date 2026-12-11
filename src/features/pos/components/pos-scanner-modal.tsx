@@ -269,15 +269,15 @@ export const PosScannerModal = ({
             e.preventDefault();
           }
         }}
-        className="max-w-md w-[94vw] sm:w-full p-0 overflow-hidden rounded-2xl border-slate-200 touch-manipulation shadow-2xl"
+        className="w-[94vw] max-w-md overflow-hidden p-0 shadow-2xl touch-manipulation sm:w-full"
       >
-        <DialogHeader className="p-4 pb-2.5 border-b border-slate-100 flex flex-row items-center justify-between">
+        <DialogHeader className="flex flex-row items-center justify-between border-b border-border p-4 pb-2.5">
           <div className="flex items-center gap-2 pr-2 min-w-0">
             <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <ScanBarcode className="size-4.5" />
             </div>
             <div className="min-w-0 text-left">
-              <DialogTitle className="text-base font-bold text-slate-900 truncate">
+              <DialogTitle className="truncate text-base font-bold text-foreground">
                 {title}
               </DialogTitle>
               <p className="text-[11px] text-muted-foreground line-clamp-1">
@@ -290,10 +290,10 @@ export const PosScannerModal = ({
             <button
               type="button"
               onClick={() => setSoundEnabled((v) => !v)}
-              className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-slate-100 transition-colors cursor-pointer"
+              className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               title={soundEnabled ? "Tắt âm thanh" : "Bật âm thanh"}
             >
-              {soundEnabled ? <Volume2 className="size-4" /> : <VolumeX className="size-4 text-rose-500" />}
+              {soundEnabled ? <Volume2 className="size-4" /> : <VolumeX className="size-4 text-destructive" />}
             </button>
           </div>
         </DialogHeader>
@@ -303,13 +303,13 @@ export const PosScannerModal = ({
           <div className="flex items-center justify-between text-xs px-1">
             <div className="flex items-center gap-1.5">
               {wsConnected ? (
-                <Badge variant="outline" className="text-[10px] gap-1 border-emerald-300 text-emerald-700 bg-emerald-50">
-                  <Wifi className="size-3 text-emerald-600" />
+                <Badge variant="success" className="gap-1 text-[10px]">
+                  <Wifi className="size-3" />
                   Scanner Service: Đã kết nối
                 </Badge>
               ) : (
-                <Badge variant="outline" className="text-[10px] gap-1 border-slate-200 text-slate-500 bg-slate-50">
-                  <WifiOff className="size-3 text-slate-400" />
+                <Badge variant="neutral" className="gap-1 text-[10px]">
+                  <WifiOff className="size-3" />
                   Scanner Service: Chưa kết nối ({wsUrl})
                 </Badge>
               )}
@@ -328,7 +328,7 @@ export const PosScannerModal = ({
           </div>
 
           {/* Fixed Height Camera Viewport Container */}
-          <div className="relative w-full h-[280px] sm:h-[320px] rounded-xl overflow-hidden bg-slate-950 flex items-center justify-center shadow-inner border border-slate-800 touch-none select-none">
+          <div className="relative flex h-[280px] w-full touch-none select-none items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-neutral-950 shadow-inner sm:h-[320px]">
             <video
               ref={videoRef}
               playsInline
@@ -343,35 +343,35 @@ export const PosScannerModal = ({
             {/* Viewfinder Target Graphic */}
             {cameraActive && (
               <div className="absolute inset-0 pointer-events-none flex items-center justify-center p-6">
-                <div className="relative w-[220px] h-[160px] border-2 border-primary/70 rounded-xl shadow-lg shadow-primary/10 overflow-hidden">
+                <div className="relative h-[160px] w-[220px] overflow-hidden rounded-xl border-2 border-primary/70 shadow-lg shadow-primary/10">
                   {/* Corner accents */}
-                  <div className="absolute -top-1 -left-1 size-4 border-t-3 border-l-3 border-emerald-400" />
-                  <div className="absolute -top-1 -right-1 size-4 border-t-3 border-r-3 border-emerald-400" />
-                  <div className="absolute -bottom-1 -left-1 size-4 border-b-3 border-l-3 border-emerald-400" />
-                  <div className="absolute -bottom-1 -right-1 size-4 border-b-3 border-r-3 border-emerald-400" />
+                  <div className="absolute -top-1 -left-1 size-4 border-t-3 border-l-3 border-primary" />
+                  <div className="absolute -top-1 -right-1 size-4 border-t-3 border-r-3 border-primary" />
+                  <div className="absolute -bottom-1 -left-1 size-4 border-b-3 border-l-3 border-primary" />
+                  <div className="absolute -bottom-1 -right-1 size-4 border-b-3 border-r-3 border-primary" />
 
                   {/* Animated red laser scanning bar */}
-                  <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-rose-500 to-transparent shadow-sm shadow-rose-500 animate-pulse translate-y-16" />
+                  <div className="h-0.5 w-full translate-y-16 animate-pulse bg-gradient-to-r from-transparent via-destructive to-transparent shadow-sm shadow-destructive" />
                 </div>
               </div>
             )}
 
             {/* Scanned result HUD overlay - Inside camera viewport to prevent modal height jumping */}
             {lastScannedCode && (
-              <div className="absolute bottom-3 inset-x-3 z-10 flex items-center justify-between p-2.5 rounded-lg bg-emerald-950/90 backdrop-blur-md border border-emerald-500/60 text-white shadow-xl animate-in fade-in slide-in-from-bottom-2">
+              <div className="absolute inset-x-3 bottom-3 z-10 flex items-center justify-between rounded-lg border border-success/50 bg-neutral-950/90 p-2.5 text-white shadow-xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="size-4 shrink-0 text-success" />
                   <div className="text-xs truncate">
-                    <span className="font-semibold text-emerald-300">Đã quét:</span>{" "}
+                    <span className="font-semibold text-success">Đã quét:</span>{" "}
                     <span className="font-mono font-bold">{lastScannedCode}</span>
                     {lastScanType && (
-                      <span className="text-[10px] ml-1.5 text-emerald-400 font-medium">
+                      <span className="ml-1.5 text-[10px] font-medium text-success">
                         ({lastScanType})
                       </span>
                     )}
                   </div>
                 </div>
-                <Badge className="bg-emerald-500 text-emerald-950 font-bold text-[10px] shrink-0 hover:bg-emerald-400">
+                <Badge variant="success" className="shrink-0 bg-success text-[10px] font-bold text-success-foreground">
                   Đã thêm
                 </Badge>
               </div>
@@ -379,17 +379,17 @@ export const PosScannerModal = ({
 
             {/* Error or Fallback State */}
             {cameraError && (
-              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-4 text-center bg-slate-900/90 text-white gap-2">
-                <AlertCircle className="size-8 text-amber-400" />
-                <p className="text-xs text-slate-300 max-w-xs">{cameraError}</p>
-                <Button size="sm" variant="outline" onClick={startCamera} className="mt-2 text-xs text-white border-slate-700 bg-slate-800 hover:bg-slate-700">
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-neutral-950/90 p-4 text-center text-white">
+                <AlertCircle className="size-8 text-warning" />
+                <p className="max-w-xs text-xs text-neutral-300">{cameraError}</p>
+                <Button size="sm" variant="outline" onClick={startCamera} className="mt-2 border-white/20 bg-white/10 text-xs text-white hover:bg-white/20">
                   <Camera className="size-3.5 mr-1" /> Thử lại camera
                 </Button>
               </div>
             )}
 
             {!cameraActive && !cameraError && (
-              <div className="text-center text-slate-400 text-xs">
+              <div className="text-center text-xs text-neutral-400">
                 Đang khởi động máy ảnh...
               </div>
             )}
@@ -408,7 +408,7 @@ export const PosScannerModal = ({
                   value={manualCode}
                   onChange={(e) => setManualCode(e.target.value)}
                   placeholder="Quét mã vạch hoặc nhập mã SKU..."
-                  className="h-9 w-full rounded-lg border border-input bg-transparent pl-9 pr-3 text-base sm:text-xs shadow-2xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring font-mono"
+                  className="h-9 w-full rounded-md border border-input bg-card pl-9 pr-3 font-mono text-base shadow-2xs placeholder:font-sans placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
                   autoComplete="off"
                   autoCorrect="off"
                   autoCapitalize="off"
@@ -423,7 +423,7 @@ export const PosScannerModal = ({
         </div>
 
         {/* Modal Footer with explicit close button */}
-        <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+        <div className="flex items-center justify-between border-t border-border bg-muted/40 px-4 py-2.5">
           <span className="text-[11px] text-muted-foreground">
             Bấm "Đóng" hoặc nút ✕ góc trên để tắt
           </span>
@@ -432,7 +432,7 @@ export const PosScannerModal = ({
             variant="outline"
             size="sm"
             onClick={onClose}
-            className="h-8 px-3.5 text-xs cursor-pointer hover:bg-slate-100"
+            className="h-8 px-3.5 text-xs"
           >
             Đóng
           </Button>
