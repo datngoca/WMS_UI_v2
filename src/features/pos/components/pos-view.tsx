@@ -99,7 +99,7 @@ export const PosView = () => {
   const username = useAuthStore((state) => state.username);
   const createOrderMutation = useCreateOrder();
 
-  const productsQuery = useProducts({ page: 1, size: 200 });
+  const productsQuery = useProducts({ page: 1, size: 1000 });
   const categoriesQuery = useCategories({});
 
   const [cart, setCart] = React.useState<PosCartItem[]>([]);
@@ -147,7 +147,8 @@ export const PosView = () => {
   const filteredProducts = React.useMemo(() => {
     const keyword = searchQuery.trim().toLowerCase();
 
-    return allProducts.filter((product) => {
+    return allProducts
+      .filter((product) => {
       const matchSearch =
         !keyword ||
         product.name.toLowerCase().includes(keyword) ||
@@ -160,8 +161,9 @@ export const PosView = () => {
         selectedCategoryId === null ||
         product.categories?.some((category) => category.id === selectedCategoryId);
 
-      return matchSearch && matchCategory;
-    });
+        return matchSearch && matchCategory;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, "vi"));
   }, [allProducts, searchQuery, selectedCategoryId]);
 
   const cartCount = React.useMemo(
@@ -677,7 +679,7 @@ export const PosView = () => {
         <div
           role="group"
           aria-label="Lọc sản phẩm theo danh mục"
-          className="scrollbar-none -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5"
+          className="scrollbar-none -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-0.5 sm:flex-wrap sm:overflow-visible"
         >
           <button
             type="button"

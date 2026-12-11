@@ -46,10 +46,12 @@ const DashboardRoute = () => {
   const navigate = useNavigate();
   const [showRevenueTable, setShowRevenueTable] = React.useState(false);
 
-  const productsQuery = useProducts({ page: 1, size: 50 });
-  const inventoriesQuery = useInventories({ page: 1, size: 50 });
-  const ordersQuery = useOrders({ page: 1, size: 50 });
-  const customersQuery = useCustomers({ page: 1, size: 20 });
+  // Dashboard tổng hợp số liệu trên toàn bộ danh sách, không chỉ trang đầu.
+  const STATS_PAGE_SIZE = 1000;
+  const productsQuery = useProducts({ page: 1, size: STATS_PAGE_SIZE });
+  const inventoriesQuery = useInventories({ page: 1, size: STATS_PAGE_SIZE });
+  const ordersQuery = useOrders({ page: 1, size: STATS_PAGE_SIZE });
+  const customersQuery = useCustomers({ page: 1, size: 1 });
   const categoriesQuery = useCategories({});
 
   const isLoading =
