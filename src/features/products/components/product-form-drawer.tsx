@@ -430,19 +430,19 @@ const ProductFormFields = ({
           <>
             {/* Khối Quét QR / Barcode tự động điền thông tin (WMS_SCANNER_QR) */}
             {!initialProduct && (
-              <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+              <div className="min-w-0 overflow-hidden rounded-xl border border-primary/25 bg-primary/5 p-3 sm:p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     <ScanBarcode className="size-4 text-primary shrink-0" />
-                    <span className="font-display text-xs font-bold text-foreground">
-                      Quét QR / Mã vạch điền nhanh thông tin
+                    <span className="truncate font-display text-xs font-bold text-foreground">
+                      Quét QR / Mã vạch điền nhanh
                     </span>
                   </div>
                   <Button
                     type="button"
                     size="sm"
                     variant="default"
-                    className="h-7 gap-1.5 px-2.5 text-xs"
+                    className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
                     onClick={() => setScannerOpen(true)}
                     icon={<Camera className="size-3.5" />}
                   >
@@ -450,7 +450,7 @@ const ProductFormFields = ({
                   </Button>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex min-w-0 gap-2">
                   <input
                     type="text"
                     value={lookupCode}
@@ -461,8 +461,8 @@ const ProductFormFields = ({
                         handleScannerLookup(lookupCode);
                       }
                     }}
-                    placeholder="Nhập hoặc quét mã vạch / QR để tự điền tên, giá, đơn vị..."
-                    className="h-9 flex-1 rounded-lg border border-input bg-card px-3 font-mono text-xs text-foreground placeholder:font-sans placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    placeholder="Nhập hoặc quét mã vạch / QR..."
+                    className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-card px-3 font-mono text-xs text-foreground placeholder:font-sans placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                   <Button
                     type="button"
@@ -480,10 +480,10 @@ const ProductFormFields = ({
 
                 {/* Gợi ý Phân loại / Biến thể cùng dòng (VD: Pepsi Zero, Dasani 1.5L) có ảnh riêng */}
                 {relatedVariants.length > 0 && (
-                  <div className="mt-3 space-y-2.5 border-t border-primary/20 pt-3">
+                  <div className="mt-3 min-w-0 space-y-2.5 border-t border-primary/20 pt-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <Layers className="size-3.5 text-primary" />
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <Layers className="size-3.5 shrink-0 text-primary" />
                         <span className="text-xs font-bold text-foreground">
                           Phân loại cùng dòng tìm thấy ({relatedVariants.length})
                         </span>
@@ -492,7 +492,7 @@ const ProductFormFields = ({
                         <Button
                           type="button"
                           size="sm"
-                          className="h-7 px-2.5 text-[11px]"
+                          className="h-7 shrink-0 px-2.5 text-[11px]"
                           isLoading={isCreatingVariants}
                           onClick={handleCreateSelectedVariants}
                         >
@@ -500,10 +500,10 @@ const ProductFormFields = ({
                         </Button>
                       )}
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
                       Các mặt hàng này là <strong>biến thể riêng</strong> (khác dung tích/hương vị, tồn kho riêng) nên không gộp vào đơn vị quy đổi. Tick chọn để tạo nhanh cùng nhóm biến thể:
                     </p>
-                    <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
                       {relatedVariants.map((v) => {
                         const checked = selectedVariantSkus.includes(v.sku);
                         return (
@@ -511,7 +511,7 @@ const ProductFormFields = ({
                             key={v.sku}
                             type="button"
                             onClick={() => toggleVariantSku(v.sku)}
-                            className={`flex cursor-pointer items-center gap-2.5 rounded-lg border p-2 text-left transition-all ${
+                            className={`flex w-full min-w-0 cursor-pointer items-center gap-2.5 overflow-hidden rounded-lg border p-2 text-left transition-all ${
                               checked
                                 ? "border-primary bg-primary/10 ring-1 ring-primary/30"
                                 : "border-border bg-card hover:border-primary/40"
@@ -534,11 +534,14 @@ const ProductFormFields = ({
                               )}
                             </div>
                             <div className="min-w-0 flex-1">
-                              <span className="block truncate text-xs font-semibold text-foreground">
+                              <span className="line-clamp-2 text-xs font-semibold leading-snug text-foreground">
                                 {v.name}
                               </span>
-                              <div className="mt-0.5 flex items-center gap-1.5 text-[11px]">
-                                <Badge variant="neutral" className="px-1.5 py-0 text-[10px]">
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                <Badge
+                                  variant="neutral"
+                                  className="max-w-[120px] truncate px-1.5 py-0 text-[10px]"
+                                >
                                   {v.variantLabel}
                                 </Badge>
                                 <span className="font-mono font-bold text-primary">
@@ -979,8 +982,8 @@ export const UpdateProductDrawer = ({
         }
       }}
     >
-      <DrawerContent className="flex h-full w-full flex-col justify-between p-0 sm:max-w-[680px]">
-        <DrawerHeader className="border-b border-border px-6 py-4 text-left">
+      <DrawerContent className="flex h-full w-full max-w-full flex-col justify-between overflow-x-hidden p-0 sm:max-w-[680px]">
+        <DrawerHeader className="border-b border-border px-4 py-4 text-left sm:px-6">
           <DrawerTitle className="font-display text-lg font-bold">
             {product ? `Chỉnh sửa: ${product.name}` : "Chỉnh sửa sản phẩm"}
           </DrawerTitle>
@@ -991,7 +994,7 @@ export const UpdateProductDrawer = ({
           </DrawerDescription>
         </DrawerHeader>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6 sm:py-5">
           {product && (
             <ProductFormFields
               key={product.id}

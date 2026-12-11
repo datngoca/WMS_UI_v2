@@ -62,11 +62,11 @@ export const FormDrawer = ({
       <DrawerTrigger asChild>{triggerButton}</DrawerTrigger>
       <DrawerContent
         className={cn(
-          "flex h-full flex-col justify-between p-0",
+          "flex h-full max-w-full flex-col justify-between overflow-x-hidden p-0",
           sizeClassMap[size],
         )}
       >
-        <DrawerHeader className="border-b border-border px-6 py-4 text-left">
+        <DrawerHeader className="border-b border-border px-4 py-4 text-left sm:px-6">
           <DrawerTitle className="font-display text-lg font-bold">
             {title}
           </DrawerTitle>
@@ -75,9 +75,11 @@ export const FormDrawer = ({
           </DrawerDescription>
         </DrawerHeader>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6 sm:py-5">
+          {children}
+        </div>
 
-        <DrawerFooter className="border-t border-border bg-muted/30 px-6 py-3.5">
+        <DrawerFooter className="border-t border-border bg-muted/30 px-4 py-3.5 sm:px-6">
           <DrawerClose asChild>
             <Button variant="outline" size="sm" type="button">
               Đóng
