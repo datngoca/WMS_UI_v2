@@ -1,0 +1,48 @@
+{
+  "id": "/shop",
+  "name": "DATNGOC Mart — Siêu thị & Quản lý kho",
+  "short_name": "DATNGOC Mart",
+  "description": "Siêu thị thực phẩm & hàng tiêu dùng giá tốt mỗi ngày, tích hợp bán hàng POS và quản lý kho.",
+  "start_url": "/shop",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/pwa-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Cửa hàng DATNGOC Mart",
+      "short_name": "Cửa hàng",
+      "url": "/shop",
+      "icons": [{ "src": "/pwa-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Bán hàng tại quầy (POS)",
+      "short_name": "POS Quét mã",
+      "url": "/app/pos",
+      "icons": [{ "src": "/pwa-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Quản trị kho (WMS)",
+      "short_name": "Quản trị",
+      "url": "/app/dashboard",
+      "icons": [{ "src": "/pwa-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
