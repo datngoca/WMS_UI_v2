@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { cn } from "@/utils/cn";
 import { EmptyState, type EmptyStateProps } from "../empty-state";
-import { TableSkeleton } from "../skeleton";
+import { Skeleton, TableSkeleton } from "../skeleton";
 import { TablePagination, type TablePaginationProps } from "./pagination";
 
 const TableElement = ({
@@ -27,7 +27,10 @@ const TableHeader = ({
 }: React.ComponentPropsWithRef<"thead">) => (
   <thead
     ref={ref}
-    className={cn("border-b border-border bg-muted/40 [&_tr]:border-b", className)}
+    className={cn(
+      "border-b border-border bg-muted/40 [&_tr]:border-b",
+      className,
+    )}
     {...props}
   />
 );
@@ -136,6 +139,18 @@ export type TableProps<Entry> = {
   pagination?: TablePaginationProps;
   isLoading?: boolean;
   emptyState?: Partial<EmptyStateProps>;
+  /** Mặc định tự chuyển sang lưới thẻ trực quan trên điện thoại (< md); chọn "table" để giữ bảng */
+  mobileLayout?: "cards" | "table";
+};
+
+const isActionColumn = (title: string) => {
+  const normalized = title.trim().toLowerCase();
+  return (
+    normalized === "" ||
+    normalized === "thao tác" ||
+    normalized === "hành động" ||
+    normalized === "actions"
+  );
 };
 
 export const Table = <Entry extends { id?: number | string }>({
@@ -144,8 +159,38 @@ export const Table = <Entry extends { id?: number | string }>({
   pagination,
   isLoading = false,
   emptyState,
+  mobileLayout = "cards",
 }: TableProps<Entry>) => {
+  const useMobileCards = mobileLayout === "cards" && columns.length >= 2;
+
   if (isLoading) {
+    if (useMobileCards) {
+      return (
+        <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:hidden">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="space-y-3 rounded-xl border border-border bg-card p-4"
+              >
+                <Skeleton className="h-5 w-2/3" />
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-4/5" />
+                </div>
+                <div className="flex justify-end gap-2 border-t border-border/60 pt-2.5">
+                  <Skeleton className="h-8 w-16 rounded-md" />
+                  <Skeleton className="h-8 w-8 rounded-md" />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block">
+            <TableSkeleton columns={columns.length} rows={5} />
+          </div>
+        </>
+      );
+    }
     return <TableSkeleton columns={columns.length} rows={5} />;
   }
 
@@ -165,40 +210,119 @@ export const Table = <Entry extends { id?: number | string }>({
     );
   }
 
+  const primaryCol = columns[0];
+  const lastCol = columns[columns.length - 1];
+  const hasActionCol = columns.length > 1 && isActionColumn(lastCol.title);
+  const detailCols = columns.slice(1, hasActionCol ? -1 : undefined);
+
+  const renderCellValue = (col: TableColumn<Entry>, entry: Entry) => {
+    const Cell = col.Cell;
+    return Cell ? (
+      <Cell entry={entry} />
+    ) : (
+      <span>{String(entry[col.field] ?? "—")}</span>
+    );
+  };
+
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs">
-      <TableElement>
-        <TableHeader>
-          <TableRow>
-            {columns.map((column, index) => (
-              <TableHead
-                key={column.title + index}
-                className={column.className}
-              >
-                {column.title}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
+    <div className="space-y-3">
+      {/* MOBILE VIEW: Lưới thẻ trực quan (< md) */}
+      {useMobileCards && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:hidden">
           {data.map((entry, entryIndex) => (
-            <TableRow key={entry?.id ?? entryIndex}>
-              {columns.map(({ Cell, field, title, className }, columnIndex) => (
-                <TableCell key={title + columnIndex} className={className}>
-                  {Cell ? (
-                    <Cell entry={entry} />
-                  ) : (
-                    <span>{String(entry[field] ?? "—")}</span>
-                  )}
-                </TableCell>
+            <article
+              key={entry?.id ?? entryIndex}
+              className="flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-border bg-card p-3.5 shadow-2xs transition-colors hover:border-primary/35"
+            >
+              {/* Header: Cột chính đầu tiên */}
+              <div className="min-w-0 border-b border-border/60 pb-2.5">
+                {primaryCol.title && (
+                  <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {primaryCol.title}
+                  </span>
+                )}
+                <div className="min-w-0 text-sm font-medium text-foreground">
+                  {renderCellValue(primaryCol, entry)}
+                </div>
+              </div>
+
+              {/* Body: Các trường thông tin còn lại */}
+              {detailCols.length > 0 && (
+                <dl className="divide-y divide-border/50 py-1 text-xs">
+                  {detailCols.map((col, idx) => (
+                    <div
+                      key={col.title + idx}
+                      className="flex items-start justify-between gap-3 py-2"
+                    >
+                      <dt className="shrink-0 text-[11px] font-medium text-muted-foreground">
+                        {col.title}
+                      </dt>
+                      <dd className="min-w-0 text-right text-foreground">
+                        {renderCellValue(col, entry)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+
+              {/* Footer: Các nút thao tác (nếu có) */}
+              {hasActionCol && (
+                <div className="mt-auto flex items-center justify-end gap-1.5 border-t border-border/60 pt-2.5">
+                  {renderCellValue(lastCol, entry)}
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+
+      {/* DESKTOP VIEW: Bảng chuẩn (md+ hoặc khi mobileLayout="table") */}
+      <div
+        className={cn(
+          "overflow-hidden rounded-xl border border-border bg-card shadow-2xs",
+          useMobileCards && "hidden md:block",
+        )}
+      >
+        <TableElement>
+          <TableHeader>
+            <TableRow>
+              {columns.map((column, index) => (
+                <TableHead
+                  key={column.title + index}
+                  className={column.className}
+                >
+                  {column.title}
+                </TableHead>
               ))}
             </TableRow>
-          ))}
-        </TableBody>
-      </TableElement>
+          </TableHeader>
+          <TableBody>
+            {data.map((entry, entryIndex) => (
+              <TableRow key={entry?.id ?? entryIndex}>
+                {columns.map(({ Cell, field, title, className }, columnIndex) => (
+                  <TableCell key={title + columnIndex} className={className}>
+                    {Cell ? (
+                      <Cell entry={entry} />
+                    ) : (
+                      <span>{String(entry[field] ?? "—")}</span>
+                    )}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </TableElement>
 
-      {pagination && pagination.totalPages > 1 && (
-        <div className="border-t border-border bg-muted/20 px-4 py-2.5">
+        {pagination && pagination.totalPages > 1 && (
+          <div className="border-t border-border bg-muted/20 px-4 py-2.5">
+            <TablePagination {...pagination} />
+          </div>
+        )}
+      </div>
+
+      {/* Pagination riêng cho Mobile Card Grid */}
+      {useMobileCards && pagination && pagination.totalPages > 1 && (
+        <div className="rounded-xl border border-border bg-card px-3.5 py-2.5 shadow-2xs md:hidden">
           <TablePagination {...pagination} />
         </div>
       )}

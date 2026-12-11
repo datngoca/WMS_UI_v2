@@ -251,6 +251,7 @@ export const ProductList = () => {
       {/* Chế độ hiển thị: BẢNG */}
       {viewMode === "table" ? (
         <Table
+          mobileLayout="table"
           isLoading={isLoading}
           data={filteredProducts}
           emptyState={{
