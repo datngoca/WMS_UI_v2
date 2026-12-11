@@ -49,7 +49,7 @@ export const api = Axios.create({
 
 // Client riêng cho refresh token để tránh vòng lặp interceptor
 const refreshClient = Axios.create({
-  baseURL: env.API_URL + "/api/",
+  baseURL: getBaseUrl(),
   withCredentials: true,
 });
 
