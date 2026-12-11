@@ -13,7 +13,7 @@ const dirname = import.meta.dirname ?? path.dirname(fileURLToPath(import.meta.ur
 
 // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
-  base: "./",
+  base: "/",
   plugins: [react(), tailwindcss(), basicSsl()],
   server: {
     host: true,
