@@ -6,7 +6,7 @@ import type { ApiResponse, User } from "@/types/api";
 
 export const getUsers = ({
   page = 1,
-  size = 5,
+  size = 10,
 }: {
   page?: number;
   size?: number;
@@ -16,7 +16,7 @@ export const getUsers = ({
 
 export const getUsersQueryOptions = ({
   page = 1,
-  size = 5,
+  size = 10,
 }: {
   page?: number;
   size?: number;
@@ -33,7 +33,11 @@ type UseUsersOptions = {
   queryConfig?: QueryConfig<typeof getUsersQueryOptions>;
 };
 
-export const useUsers = ({ page, size, queryConfig }: UseUsersOptions = {}) => {
+export const useUsers = ({
+  page = 1,
+  size = 10,
+  queryConfig,
+}: UseUsersOptions = {}) => {
   return useQuery({
     ...getUsersQueryOptions({ page, size }),
     ...queryConfig,

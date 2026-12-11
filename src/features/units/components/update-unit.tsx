@@ -1,90 +1,92 @@
 import { Pen } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
-import { useNotifications } from "@/components/ui/notifications";
-import { useUnit } from "../api/get-unit";
-import { updateUnitInputSchema, useUpdateUnit } from "../api/update-unit";
 import { Form, FormDrawer, Input, Textarea } from "@/components/ui/form";
+import { useNotifications } from "@/components/ui/notifications";
+import type { Unit } from "@/types/api";
+import { updateUnitInputSchema, useUpdateUnit } from "../api/update-unit";
 
 type UpdateUnitProps = {
-  unitId: number;
+  unit: Unit;
 };
 
-export const UpdateUnit = ({ unitId }: UpdateUnitProps) => {
+export const UpdateUnit = ({ unit }: UpdateUnitProps) => {
   const { addNotification } = useNotifications();
-  const unitQuery = useUnit({ unitId });
+  const formId = `update-unit-${unit.id}`;
+
   const updateUnitMutation = useUpdateUnit({
     mutationConfig: {
       onSuccess: (value) => {
         addNotification({
           type: "success",
-          title: value.message,
+          title: value.message || "Cập nhật đơn vị tính thành công",
         });
       },
     },
   });
-  const unit = unitQuery.data?.data;
+
   return (
     <FormDrawer
-      isDone={unitQuery.isSuccess}
+      isDone={updateUnitMutation.isSuccess}
       triggerButton={
-        <Button size="sm" variant="outline">
-          <Pen className="size-4" />
+        <Button
+          size="sm"
+          variant="outline"
+          className="size-8 p-0"
+          aria-label={`Chỉnh sửa đơn vị ${unit.name}`}
+          title="Chỉnh sửa"
+        >
+          <Pen className="size-3.5" />
         </Button>
       }
-      title={`Update Unit ${unit?.name}`}
+      title={`Chỉnh sửa đơn vị: ${unit.name}`}
+      description="Cập nhật tên, mã ký hiệu hoặc mô tả cho đơn vị tính."
       submitButton={
         <Button
           type="submit"
-          form="update-unit"
+          form={formId}
           size="sm"
           isLoading={updateUnitMutation.isPending}
         >
-          Submit
+          Lưu thay đổi
         </Button>
       }
     >
       <Form
+        id={formId}
         onSubmit={(values) => {
-          updateUnitMutation.mutate({
-            data: {
-              name: values.name || "",
-              code: values.code || "",
-              description: values.description || null,
-            },
-            unitId,
-          });
+          updateUnitMutation.mutate({ data: values, unitId: unit.id });
         }}
         schema={updateUnitInputSchema}
         options={{
           defaultValues: {
-            name: unit?.name,
-            code: unit?.code,
-            description: unit?.description,
+            name: unit.name ?? "",
+            code: unit.code ?? "",
+            description: unit.description ?? "",
           },
         }}
+        className="space-y-4"
       >
         {({ register, formState }) => (
           <>
             <Input
-              label="Name"
-              info="Enter name of Unit"
+              label="Tên đơn vị tính"
               error={formState.errors["name"]}
               registration={register("name")}
-              placeholder="KG"
+              placeholder="Ví dụ: Kilogram"
             />
             <Input
-              label="Code"
-              info="Enter code of Unit"
+              label="Mã ký hiệu (Code)"
               error={formState.errors["code"]}
               registration={register("code")}
-              placeholder="KG"
+              placeholder="Ví dụ: KG"
+              className="font-mono uppercase"
             />
             <Textarea
-              label="Description"
-              info="Optional summary of your background and responsibilities."
+              label="Mô tả quy cách"
               error={formState.errors["description"]}
               registration={register("description")}
-              placeholder="Tell us a little bit about unit..."
+              placeholder="Mô tả chi tiết đơn vị tính..."
             />
           </>
         )}

@@ -1,451 +1,307 @@
+import {
+  AlertTriangle,
+  Boxes,
+  CheckCircle2,
+  Package,
+  PackageX,
+} from "lucide-react";
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
-import {
-  Package,
-  Layers,
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  Search,
-  AlertTriangle,
-  CheckCircle2,
-  Calendar,
-  Boxes,
-  Plus,
-  Minus,
-} from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Table, type TableColumn } from "@/components/ui/table";
-import { Spinner } from "@/components/ui/spinner";
+import { Badge } from "@/components/ui/badge";
+import { ErrorState } from "@/components/ui/error-state";
+import { SearchInput } from "@/components/ui/search-input";
+import { StatCard } from "@/components/ui/stat-card";
+import { Table } from "@/components/ui/table";
 import { paths } from "@/config/paths";
-import { formatDate } from "@/utils/format";
 import { cn } from "@/utils/cn";
+import { formatDateTime, formatNumber } from "@/utils/format";
 
-import type { InventoryItem } from "../types";
-import { useInventory } from "../api/get-inventory";
-import { StockModal } from "./stock-modal";
+import { useInventories } from "../api/get-inventories";
+import { StockMovementDrawer } from "./stock-movement-drawer";
 
-type FilterStockStatus = "ALL" | "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
+type StockFilter = "all" | "healthy" | "low" | "out";
 
 export const InventoryView = () => {
   const [searchParams] = useSearchParams();
   const page = +(searchParams.get("page") || 1);
-  const pageSize = 10;
 
-  const [searchTerm, setSearchTerm] = React.useState("");
-  const [stockFilter, setStockFilter] = React.useState<FilterStockStatus>("ALL");
+  const [keyword, setKeyword] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState<StockFilter>("all");
 
-  // State cho Modal Nhập/Xuất kho
-  const [isModalOpen, setIsModalOpen] = React.useState(false);
-  const [modalMode, setModalMode] = React.useState<"in" | "out">("in");
-  const [selectedItem, setSelectedItem] = React.useState<InventoryItem | null>(
-    null,
+  const inventoriesQuery = useInventories({ page, size: 12 });
+
+  const items = React.useMemo(
+    () => inventoriesQuery.data?.data ?? [],
+    [inventoriesQuery.data],
   );
+  const meta = inventoriesQuery.data?.meta;
 
-  const inventoryQuery = useInventory({
-    page,
-    size: pageSize,
-  });
-
-  const inventoryList = inventoryQuery.data?.data || [];
-  const meta = inventoryQuery.data?.meta;
-
-  // Lọc sản phẩm
-  const filteredList = React.useMemo(() => {
-    return inventoryList.filter((item) => {
-      const matchSearch = searchTerm
-        ? (item.productName || "")
-            .toLowerCase()
-            .includes(searchTerm.toLowerCase()) ||
-          (item.productSku || "")
-            .toLowerCase()
-            .includes(searchTerm.toLowerCase())
-        : true;
-
-      let matchFilter = true;
-      if (stockFilter === "IN_STOCK") {
-        matchFilter = item.quantity > 5;
-      } else if (stockFilter === "LOW_STOCK") {
-        matchFilter = item.quantity > 0 && item.quantity <= 5;
-      } else if (stockFilter === "OUT_OF_STOCK") {
-        matchFilter = item.quantity === 0;
-      }
-
-      return matchSearch && matchFilter;
-    });
-  }, [inventoryList, searchTerm, stockFilter]);
-
-  // Thống kê nhanh
   const stats = React.useMemo(() => {
-    const totalItems = meta?.total || inventoryList.length;
-    const totalQuantity = inventoryList.reduce(
-      (sum, i) => sum + (i.quantity || 0),
-      0,
+    let totalQty = 0;
+    let healthy = 0;
+    let low = 0;
+    let out = 0;
+    for (const item of items) {
+      totalQty += item.quantity;
+      if (item.quantity === 0) out += 1;
+      else if (item.quantity <= 10) low += 1;
+      else healthy += 1;
+    }
+    return { totalQty, healthy, low, out };
+  }, [items]);
+
+  const filteredItems = React.useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    return items.filter((item) => {
+      if (statusFilter === "healthy" && item.quantity <= 10) return false;
+      if (
+        statusFilter === "low" &&
+        (item.quantity === 0 || item.quantity > 10)
+      )
+        return false;
+      if (statusFilter === "out" && item.quantity !== 0) return false;
+
+      if (!q) return true;
+      return (
+        item.productName?.toLowerCase().includes(q) ||
+        item.productSku?.toLowerCase().includes(q)
+      );
+    });
+  }, [items, keyword, statusFilter]);
+
+  if (inventoriesQuery.isError) {
+    return (
+      <ErrorState
+        title="Không thể tải dữ liệu tồn kho"
+        onRetry={() => inventoriesQuery.refetch()}
+        isRetrying={inventoriesQuery.isFetching}
+      />
     );
-    const lowStockCount = inventoryList.filter(
-      (i) => i.quantity <= 5 && i.quantity > 0,
-    ).length;
-    const outOfStockCount = inventoryList.filter(
-      (i) => i.quantity === 0,
-    ).length;
+  }
 
-    return {
-      totalItems,
-      totalQuantity,
-      warningCount: lowStockCount + outOfStockCount,
-    };
-  }, [inventoryList, meta]);
+  const isFiltered = Boolean(keyword || statusFilter !== "all");
 
-  const handleOpenModal = (mode: "in" | "out", item?: InventoryItem) => {
-    setModalMode(mode);
-    setSelectedItem(item || null);
-    setIsModalOpen(true);
-  };
-
-  const columns: TableColumn<InventoryItem>[] = [
-    {
-      title: "Sản phẩm",
-      field: "productName",
-      Cell: ({ entry }: { entry: InventoryItem }) => (
-        <div className="flex items-center gap-3">
-          <div className="relative size-12 rounded-xl border border-slate-200/80 bg-slate-50 p-1 shrink-0 flex items-center justify-center overflow-hidden">
-            {entry.productImageUrl ? (
-              <img
-                src={entry.productImageUrl}
-                alt={entry.productName}
-                className="w-full h-full object-contain"
-                onError={(e) => {
-                  (e.target as HTMLElement).style.display = "none";
-                }}
-              />
-            ) : (
-              <div className="size-full flex items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Package className="size-5" />
-              </div>
-            )}
-          </div>
-          <div>
-            <span className="font-semibold text-xs text-slate-900 line-clamp-1 block">
-              {entry.productName}
-            </span>
-            <span className="font-mono text-[11px] text-slate-400">
-              SKU: {entry.productSku}
-            </span>
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: "Số lượng tồn kho",
-      field: "quantity",
-      Cell: ({ entry }: { entry: InventoryItem }) => {
-        const isOutOfStock = entry.quantity === 0;
-        const isLowStock = entry.quantity > 0 && entry.quantity <= 5;
-
-        return (
-          <div className="flex items-center gap-2">
-            <span className="font-mono font-bold text-sm text-slate-900">
-              {entry.quantity}
-            </span>
-            {isOutOfStock ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                <AlertTriangle className="size-2.5" />
-                Hết hàng
-              </span>
-            ) : isLowStock ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                <AlertTriangle className="size-2.5" />
-                Sắp hết
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <CheckCircle2 className="size-2.5" />
-                Còn hàng
-              </span>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      title: "Cập nhật",
-      field: "updatedAt",
-      Cell: ({ entry }: { entry: InventoryItem }) => (
-        <span className="text-[11px] text-slate-500 flex items-center gap-1">
-          <Calendar className="size-3" />
-          {formatDate(entry.updatedAt)}
-        </span>
-      ),
-    },
-    {
-      title: "Thao tác",
-      field: "id",
-      isActionColumn: true,
-      className: "text-right",
-      Cell: ({ entry }: { entry: InventoryItem }) => (
-        <div className="flex items-center justify-end gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => handleOpenModal("in", entry)}
-            className="h-7 px-2 text-xs gap-1 border-emerald-200 hover:bg-emerald-50 text-emerald-700 cursor-pointer"
-            title="Nhập thêm hàng"
-          >
-            <Plus className="size-3.5" />
-            <span>Nhập</span>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => handleOpenModal("out", entry)}
-            disabled={entry.quantity === 0}
-            className="h-7 px-2 text-xs gap-1 border-rose-200 hover:bg-rose-50 text-rose-700 cursor-pointer disabled:opacity-40"
-            title="Xuất bớt hàng"
-          >
-            <Minus className="size-3.5" />
-            <span>Xuất</span>
-          </Button>
-        </div>
-      ),
-    },
+  const filterTabs: { id: StockFilter; label: string; count: number }[] = [
+    { id: "all", label: "Tất cả", count: items.length },
+    { id: "healthy", label: "Sẵn hàng (>10)", count: stats.healthy },
+    { id: "low", label: "Sắp hết (1–10)", count: stats.low },
+    { id: "out", label: "Hết hàng (0)", count: stats.out },
   ];
 
-  const renderMobileCard = (item: InventoryItem) => {
-    const isOutOfStock = item.quantity === 0;
-    const isLowStock = item.quantity > 0 && item.quantity <= 5;
-
-    return (
-      <div
-        key={item.id}
-        className="p-3.5 bg-white rounded-xl border border-slate-200/90 shadow-2xs space-y-3"
-      >
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="size-10 rounded-lg bg-slate-50 border border-slate-200 p-1 flex items-center justify-center shrink-0">
-              {item.productImageUrl ? (
-                <img
-                  src={item.productImageUrl}
-                  alt={item.productName}
-                  className="w-full h-full object-contain"
-                />
-              ) : (
-                <Package className="size-5 text-primary" />
-              )}
-            </div>
-            <div>
-              <span className="font-semibold text-xs text-slate-900 block line-clamp-1">
-                {item.productName}
-              </span>
-              <span className="font-mono text-[10px] text-slate-400">
-                SKU: {item.productSku}
-              </span>
-            </div>
-          </div>
-
-          {isOutOfStock ? (
-            <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
-              Hết hàng
-            </span>
-          ) : isLowStock ? (
-            <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
-              Sắp hết
-            </span>
-          ) : (
-            <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
-              Còn hàng
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-          <div>
-            <span className="text-[10px] text-slate-400 block">Tồn kho</span>
-            <span className="font-mono font-bold text-sm text-slate-900">
-              {item.quantity} sản phẩm
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => handleOpenModal("in", item)}
-              className="h-7 px-2 text-xs border-emerald-200 text-emerald-700"
-            >
-              <Plus className="size-3" />
-              Nhập
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => handleOpenModal("out", item)}
-              disabled={item.quantity === 0}
-              className="h-7 px-2 text-xs border-rose-200 text-rose-700"
-            >
-              <Minus className="size-3" />
-              Xuất
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
   return (
-    <div className="flex-1 min-h-0 flex flex-col space-y-3 overflow-hidden">
-      {/* Modal Nhập/Xuất kho */}
-      <StockModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        mode={modalMode}
-        selectedItem={selectedItem}
-      />
-
-      {/* Top Banner KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 shrink-0">
-        <div className="p-3 bg-white rounded-xl border border-slate-200/80 shadow-2xs flex items-center gap-3">
-          <div className="size-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-            <Boxes className="size-5" />
-          </div>
-          <div>
-            <span className="text-[11px] font-medium text-slate-500 block">
-              Tổng mặt hàng quản lý
-            </span>
-            <span className="text-base sm:text-lg font-bold text-slate-900 font-mono">
-              {stats.totalItems}
-            </span>
-          </div>
-        </div>
-
-        <div className="p-3 bg-white rounded-xl border border-slate-200/80 shadow-2xs flex items-center gap-3">
-          <div className="size-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <Layers className="size-5" />
-          </div>
-          <div>
-            <span className="text-[11px] font-medium text-slate-500 block">
-              Tổng tồn kho hiện hành
-            </span>
-            <span className="text-base sm:text-lg font-bold text-emerald-600 font-mono">
-              {stats.totalQuantity}
-            </span>
-          </div>
-        </div>
-
-        <div className="p-3 bg-white rounded-xl border border-slate-200/80 shadow-2xs flex items-center gap-3">
-          <div className="size-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-            <AlertTriangle className="size-5" />
-          </div>
-          <div>
-            <span className="text-[11px] font-medium text-slate-500 block">
-              Cảnh báo thiếu / hết hàng
-            </span>
-            <span className="text-base sm:text-lg font-bold text-amber-600 font-mono">
-              {stats.warningCount}
-            </span>
-          </div>
-        </div>
+    <div className="space-y-5">
+      {/* KPI Telemetry Strip */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          label="Tổng đơn vị tồn (trang này)"
+          value={formatNumber(stats.totalQty)}
+          hint={`${meta?.total ?? items.length} mã SKU đã ghi nhận tồn kho`}
+          icon={Boxes}
+          tone="primary"
+        />
+        <StatCard
+          label="Tồn kho ổn định"
+          value={formatNumber(stats.healthy)}
+          hint="Số lượng trên ngưỡng 10 đơn vị"
+          icon={CheckCircle2}
+          tone="default"
+        />
+        <StatCard
+          label="Sắp hết hàng"
+          value={formatNumber(stats.low)}
+          hint="Chạm ngưỡng cảnh báo (1 – 10)"
+          icon={AlertTriangle}
+          tone="warning"
+        />
+        <StatCard
+          label="Đã hết hàng"
+          value={formatNumber(stats.out)}
+          hint="Cần tạo phiếu nhập kho bổ sung"
+          icon={PackageX}
+          tone="danger"
+        />
       </div>
 
-      {/* Search and Action Bar */}
-      <div className="bg-white p-2.5 sm:p-3 rounded-xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Tìm theo tên sản phẩm hoặc mã SKU..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full h-9 pl-9 pr-3 text-xs bg-slate-50/70 border border-slate-200 rounded-lg placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-primary focus:bg-white transition-all"
-          />
-        </div>
+      {/* Filter Toolbar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <SearchInput
+          value={keyword}
+          onChange={setKeyword}
+          placeholder="Tìm theo tên sản phẩm hoặc mã SKU..."
+          ariaLabel="Tìm kiếm tồn kho"
+        />
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 sm:pb-0">
-          {/* Status Tabs */}
-          <div className="flex items-center p-0.5 bg-slate-100 rounded-lg shrink-0">
-            {(
-              [
-                { key: "ALL", label: "Tất cả" },
-                { key: "IN_STOCK", label: "Còn hàng" },
-                { key: "LOW_STOCK", label: "Sắp hết" },
-                { key: "OUT_OF_STOCK", label: "Hết hàng" },
-              ] as const
-            ).map((tab) => (
+        <div
+          role="tablist"
+          aria-label="Lọc theo mức độ tồn kho"
+          className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-1"
+        >
+          {filterTabs.map((tab) => {
+            const active = statusFilter === tab.id;
+            return (
               <button
-                key={tab.key}
+                key={tab.id}
+                role="tab"
                 type="button"
-                onClick={() => setStockFilter(tab.key)}
+                aria-selected={active}
+                onClick={() => setStatusFilter(tab.id)}
                 className={cn(
-                  "px-2.5 py-1 text-xs font-medium rounded-md transition-all cursor-pointer whitespace-nowrap",
-                  stockFilter === tab.key
-                    ? "bg-white text-slate-900 shadow-xs font-semibold"
-                    : "text-slate-500 hover:text-slate-900",
+                  "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  active
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
-                {tab.label}
+                {tab.label}{" "}
+                <span className="ml-1 font-mono text-[11px] opacity-85">
+                  ({tab.count})
+                </span>
               </button>
-            ))}
-          </div>
-
-          {/* Action buttons */}
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            onClick={() => handleOpenModal("in")}
-            className="h-8 text-xs gap-1.5 shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-          >
-            <ArrowDownToLine className="size-3.5" />
-            <span>Nhập kho</span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => handleOpenModal("out")}
-            className="h-8 text-xs gap-1.5 shrink-0 border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer"
-          >
-            <ArrowUpFromLine className="size-3.5" />
-            <span>Xuất kho</span>
-          </Button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Main Table Content */}
-      <div className="flex-1 min-h-0 bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden flex flex-col">
-        {inventoryQuery.isLoading ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8">
-            <Spinner size="lg" />
-            <span className="text-xs text-muted-foreground">
-              Đang tải danh sách tồn kho...
-            </span>
-          </div>
-        ) : (
-          <div className="flex-1 min-h-0 overflow-y-auto">
-            <Table<InventoryItem>
-              data={filteredList}
-              columns={columns}
-              renderMobileCard={renderMobileCard}
-              defaultMobileView="table"
-              emptyMessage={
-                searchTerm || stockFilter !== "ALL"
-                  ? "Không tìm thấy mặt hàng nào phù hợp bộ lọc"
-                  : "Chưa có dữ liệu tồn kho nào"
+      {/* Inventory Table */}
+      <Table
+        isLoading={inventoriesQuery.isLoading}
+        data={filteredItems}
+        emptyState={{
+          icon: Boxes,
+          title: isFiltered
+            ? "Không có mặt hàng khớp bộ lọc"
+            : "Kho chưa có dữ liệu tồn",
+          description: isFiltered
+            ? "Hãy thử chọn trạng thái tồn kho khác hoặc xóa từ khóa tìm kiếm."
+            : "Tạo phiếu nhập kho đầu tiên cho sản phẩm để bắt đầu theo dõi số lượng tồn.",
+          isFiltered,
+          onResetFilter: () => {
+            setKeyword("");
+            setStatusFilter("all");
+          },
+          action: !isFiltered ? (
+            <StockMovementDrawer mode="inbound" />
+          ) : undefined,
+        }}
+        columns={[
+          {
+            title: "Sản phẩm & Mã SKU",
+            field: "productName",
+            Cell({ entry }) {
+              return (
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/40">
+                    {entry.productImageUrl ? (
+                      <img
+                        src={entry.productImageUrl}
+                        alt={entry.productName}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <Package className="size-4.5 text-muted-foreground" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p
+                      className="truncate font-semibold text-foreground"
+                      title={entry.productName}
+                    >
+                      {entry.productName}
+                    </p>
+                    <p className="font-mono text-xs text-muted-foreground">
+                      {entry.productSku}
+                    </p>
+                  </div>
+                </div>
+              );
+            },
+          },
+          {
+            title: "Số lượng tồn",
+            field: "quantity",
+            Cell({ entry }) {
+              const pct = Math.min(100, Math.round((entry.quantity / 100) * 100));
+              return (
+                <div className="w-36 space-y-1.5">
+                  <span className="font-mono text-sm font-bold text-foreground tabular-nums">
+                    {formatNumber(entry.quantity)}
+                  </span>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className={cn(
+                        "h-full rounded-full transition-all",
+                        entry.quantity === 0
+                          ? "bg-destructive"
+                          : entry.quantity <= 10
+                            ? "bg-warning"
+                            : "bg-primary",
+                      )}
+                      style={{ width: `${entry.quantity === 0 ? 4 : Math.max(10, pct)}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            },
+          },
+          {
+            title: "Tình trạng",
+            field: "id",
+            Cell({ entry }) {
+              if (entry.quantity === 0) {
+                return <Badge variant="destructive">Hết hàng</Badge>;
               }
-              pagination={{
-                currentPage: meta?.page || page,
-                totalPages: meta
-                  ? Math.max(1, Math.ceil(meta.total / (meta.size || pageSize)))
-                  : 1,
+              if (entry.quantity <= 10) {
+                return <Badge variant="warning">Sắp hết</Badge>;
+              }
+              return <Badge variant="neutral">Ổn định</Badge>;
+            },
+          },
+          {
+            title: "Cập nhật cuối",
+            field: "updatedAt",
+            Cell({ entry }) {
+              return (
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                  {formatDateTime(entry.updatedAt)}
+                </span>
+              );
+            },
+          },
+          {
+            title: "Điều chỉnh nhanh",
+            field: "productId",
+            className: "w-44 text-right",
+            Cell({ entry }) {
+              return (
+                <div className="flex items-center justify-end gap-1.5">
+                  <StockMovementDrawer
+                    mode="inbound"
+                    compact
+                    defaultProductId={entry.productId}
+                  />
+                  <StockMovementDrawer
+                    mode="outbound"
+                    compact
+                    defaultProductId={entry.productId}
+                  />
+                </div>
+              );
+            },
+          },
+        ]}
+        pagination={
+          meta && !isFiltered
+            ? {
+                totalPages: Math.ceil(meta.total / meta.size),
+                currentPage: meta.page,
                 rootUrl: paths.app.inventory.getHref(),
-              }}
-            />
-          </div>
-        )}
-      </div>
+                totalItems: meta.total,
+              }
+            : undefined
+        }
+      />
     </div>
   );
 };

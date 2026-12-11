@@ -6,15 +6,16 @@ import type { ApiResponse, Unit } from "@/types/api";
 
 export const getUnits = ({
   page = 1,
-  size = 5,
+  size = 10,
 }: {
   page?: number;
   size?: number;
-} = {}):Promise<ApiResponse<Unit[]>> => api.get(`/units?page=${page}&size=${size}`);
+} = {}): Promise<ApiResponse<Unit[]>> =>
+  api.get(`/units?page=${page}&size=${size}`);
 
 export const getUnitsQueryOptions = ({
   page = 1,
-  size = 5,
+  size = 10,
 }: {
   page?: number;
   size?: number;
@@ -28,11 +29,11 @@ type UseUnitsOptions = {
   page?: number;
   size?: number;
   queryConfig?: QueryConfig<typeof getUnitsQueryOptions>;
-}
+};
 
 export const useUnits = (options: UseUnitsOptions = {}) => {
-    return useQuery({
-        ...getUnitsQueryOptions({page: options.page, size: options.size}),
-        ...options.queryConfig,
-    });
+  return useQuery({
+    ...getUnitsQueryOptions({ page: options.page, size: options.size }),
+    ...options.queryConfig,
+  });
 };

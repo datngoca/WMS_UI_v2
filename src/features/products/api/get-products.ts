@@ -1,4 +1,4 @@
-import { useQuery, queryOptions } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { api } from "@/lib/api-client";
 import { type QueryConfig } from "@/lib/react-query";
@@ -6,22 +6,22 @@ import type { ApiResponse, Product } from "@/types/api";
 
 export const getProducts = ({
   page = 1,
-  size = 5,
+  size = 10,
 }: {
   page?: number;
   size?: number;
-}): Promise<ApiResponse<Product[]>> =>
+} = {}): Promise<ApiResponse<Product[]>> =>
   api.get(`/products?page=${page}&size=${size}`);
 
 export const getProductsQueryOptions = ({
   page = 1,
-  size = 5,
+  size = 10,
 }: {
   page?: number;
   size?: number;
 } = {}) =>
   queryOptions({
-    queryKey: page ? ["products", { page, size }] : ["products"],
+    queryKey: ["products", { page, size }],
     queryFn: () => getProducts({ page, size }),
   });
 
@@ -31,7 +31,11 @@ type UseProductsOptions = {
   queryConfig?: QueryConfig<typeof getProductsQueryOptions>;
 };
 
-export const useProducts = ({ queryConfig, page, size }: UseProductsOptions = {}) => {
+export const useProducts = ({
+  queryConfig,
+  page = 1,
+  size = 10,
+}: UseProductsOptions = {}) => {
   return useQuery({
     ...getProductsQueryOptions({ page, size }),
     ...queryConfig,

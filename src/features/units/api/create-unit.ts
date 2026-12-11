@@ -3,29 +3,28 @@ import { z } from "zod";
 
 import { api } from "@/lib/api-client";
 import type { MutationConfig } from "@/lib/react-query";
-import type { ApiResponse } from "@/types/api";
-
-import { getUnitsQueryOptions } from "./get-units";
+import type { ApiResponse, Unit } from "@/types/api";
 
 export const createUnitInputSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  code: z.string().min(1, "Code is required"),
-  description: z.string().nullable(),
+  name: z.string().min(1, "Vui lòng nhập tên đơn vị tính"),
+  code: z
+    .string()
+    .min(1, "Vui lòng nhập mã ký hiệu")
+    .max(20, "Mã ký hiệu tối đa 20 ký tự"),
+  description: z.string().optional().nullable(),
 });
 
 export type CreateUnitInput = z.infer<typeof createUnitInputSchema>;
-
-type UnitRequest = {
-  name: string;
-  code: string;
-  description: string;
-};
 
 export const createUnit = ({
   data,
 }: {
   data: CreateUnitInput;
-}): Promise<ApiResponse<UnitRequest>> => api.post(`/units`, data);
+}): Promise<ApiResponse<Unit>> =>
+  api.post(`/units`, {
+    ...data,
+    code: data.code.trim().toUpperCase(),
+  });
 
 type UseCreateUnitOptions = {
   mutationConfig?: MutationConfig<typeof createUnit>;
@@ -40,9 +39,7 @@ export const useCreateUnit = ({
 
   return useMutation({
     onSuccess: (...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getUnitsQueryOptions().queryKey,
-      });
+      queryClient.invalidateQueries({ queryKey: ["units"] });
       onSuccess?.(...args);
     },
     ...restConfig,

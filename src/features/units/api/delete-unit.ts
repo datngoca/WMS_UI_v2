@@ -2,15 +2,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api-client";
 import type { MutationConfig } from "@/lib/react-query";
-
-import { getUnitsQueryOptions } from "./get-units";
-import type { ApiResponse, Unit } from "@/types/api";
+import type { ApiResponse } from "@/types/api";
 
 export const deleteUnit = ({
   unitId,
 }: {
   unitId: number;
-}): Promise<ApiResponse<Unit>> => {
+}): Promise<ApiResponse<void>> => {
   return api.delete(`/units/${unitId}`);
 };
 
@@ -27,9 +25,7 @@ export const useDeleteUnit = ({
 
   return useMutation({
     onSuccess: (...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getUnitsQueryOptions().queryKey,
-      });
+      queryClient.invalidateQueries({ queryKey: ["units"] });
       onSuccess?.(...args);
     },
     ...resConfig,

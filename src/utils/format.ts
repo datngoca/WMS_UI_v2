@@ -1,42 +1,53 @@
-/**
- * Định dạng số tiền thành chuỗi tiền tệ (mặc định VND, locale vi-VN).
- *
- * @param amount - Số tiền cần định dạng
- * @param currency - Mã tiền tệ (mặc định "VND")
- * @param locale - Locale (mặc định "vi-VN")
- * @returns Chuỗi tiền tệ đã định dạng hoặc "—" nếu không hợp lệ
- */
-export const formatCurrency = (
-  amount?: number | null,
-  currency: string = "VND",
-  locale: string = "vi-VN",
-): string => {
-  if (typeof amount !== "number" || isNaN(amount)) return "—";
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-  }).format(amount);
+const vndFormatter = new Intl.NumberFormat("vi-VN", {
+  style: "currency",
+  currency: "VND",
+  maximumFractionDigits: 0,
+});
+
+const numberFormatter = new Intl.NumberFormat("vi-VN");
+
+const dateTimeFormatter = new Intl.DateTimeFormat("vi-VN", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+type DateInput = string | number | Date | null | undefined;
+
+export const formatCurrency = (value?: number | null): string => {
+  if (value === undefined || value === null || Number.isNaN(Number(value))) {
+    return "0 ₫";
+  }
+  return vndFormatter.format(Number(value));
 };
 
-/**
- * Định dạng chuỗi ngày tháng theo định dạng locale (mặc định dd/MM/yyyy).
- *
- * @param dateInput - Ngày cần định dạng (chuỗi ISO, timestamp hoặc Date object)
- * @param locale - Locale (mặc định "vi-VN")
- * @returns Chuỗi ngày đã định dạng hoặc "—" nếu không hợp lệ
- */
-export const formatDate = (
-  dateInput?: string | number | Date | null,
-  locale: string = "vi-VN",
-): string => {
-  if (!dateInput) return "—";
-  const date = new Date(dateInput);
-  if (isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString(locale, {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
+export const formatNumber = (value?: number | null): string => {
+  if (value === undefined || value === null || Number.isNaN(Number(value))) {
+    return "0";
+  }
+  return numberFormatter.format(Number(value));
+};
+
+export const formatDateTime = (input?: DateInput): string => {
+  if (input === undefined || input === null || input === "") return "—";
+  const date = new Date(input);
+  if (Number.isNaN(date.getTime())) return "—";
+  return dateTimeFormatter.format(date);
+};
+
+export const formatDate = (input?: DateInput): string => {
+  if (input === undefined || input === null || input === "") return "—";
+  const date = new Date(input);
+  if (Number.isNaN(date.getTime())) return "—";
+  return dateFormatter.format(date);
 };
 
 /**
@@ -69,7 +80,10 @@ export const cleanHtmlToText = (html?: string | null): string => {
   let text = html;
 
   // Loại bỏ các đoạn quảng cáo / footer FAQ đối thủ nếu có
-  text = text.replace(/<p[^>]*>\s*<strong>\s*Thông tin từ LOTTE MART:[\s\S]*$/gi, "");
+  text = text.replace(
+    /<p[^>]*>\s*<strong>\s*Thông tin từ LOTTE MART:[\s\S]*$/gi,
+    "",
+  );
   text = text.replace(/<strong>\s*Thông tin từ LOTTE MART:[\s\S]*$/gi, "");
   text = text.replace(/https?:\/\/(?:www\.)?lottemart\.vn[^\s<"]*/gi, "");
 
@@ -120,7 +134,7 @@ export const formatNumberWithDots = (val?: number | string | null): string => {
   const str = String(val).replace(/\D/g, "");
   if (!str) return "";
   const num = Number(str);
-  if (isNaN(num)) return "";
+  if (Number.isNaN(num)) return "";
   return new Intl.NumberFormat("vi-VN").format(num);
 };
 
@@ -129,7 +143,7 @@ export const formatNumberWithDots = (val?: number | string | null): string => {
  * e.g. "200.000" -> 200000
  */
 export const parseFormattedNumber = (val?: string | number | null): number => {
-  if (typeof val === "number") return isNaN(val) ? 0 : val;
+  if (typeof val === "number") return Number.isNaN(val) ? 0 : val;
   if (!val) return 0;
   const digits = String(val).replace(/\D/g, "");
   return digits ? parseInt(digits, 10) : 0;

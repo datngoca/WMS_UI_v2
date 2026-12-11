@@ -10,6 +10,7 @@ import {
   TreeSelect,
 } from "@/components/ui/form";
 import { useNotifications } from "@/components/ui/notifications";
+import type { TreeNodeData } from "@/components/ui/tree-select";
 import type { Category } from "@/types/api";
 
 import { useCategories } from "../api/get-categories";
@@ -18,35 +19,60 @@ import {
   updateCategoryInputSchema,
   useUpdateCategory,
 } from "../api/update-category";
-import { transformCategoriesToTreeData } from "../utils/category-tree";
+
+const collectSubtreeIds = (node: Category): Set<number> => {
+  const ids = new Set<number>([node.id]);
+  const walk = (items?: Category[]) => {
+    if (!items) return;
+    for (const child of items) {
+      ids.add(child.id);
+      walk(child.children);
+    }
+  };
+  walk(node.children);
+  return ids;
+};
+
+const transformCategoriesToTreeData = (
+  items: Category[] = [],
+  excludedIds: Set<number>,
+): TreeNodeData[] => {
+  return items
+    .filter((cat) => !excludedIds.has(cat.id))
+    .map((cat) => ({
+      name: cat.name,
+      value: String(cat.id),
+      children:
+        cat.children && cat.children.length > 0
+          ? transformCategoriesToTreeData(cat.children, excludedIds)
+          : undefined,
+    }));
+};
 
 type UpdateCategoryProps = {
   categoryId: number;
   initialCategory?: Category;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  triggerButton?: React.ReactElement | null;
+  compact?: boolean;
 };
 
 export const UpdateCategory = ({
   categoryId,
   initialCategory,
-  open,
-  onOpenChange,
-  triggerButton,
+  compact = false,
 }: UpdateCategoryProps) => {
   const { addNotification } = useNotifications();
+  const formId = `update-category-${categoryId}`;
 
-  // Dùng hook lấy danh sách categories (tận dụng cache TanStack Query)
   const categoriesQuery = useCategories({});
-  const categories = categoriesQuery.data?.data;
+  const categories = React.useMemo(
+    () => categoriesQuery.data?.data ?? [],
+    [categoriesQuery.data],
+  );
 
-  // Lấy chi tiết category cần sửa (chỉ fetch nếu chưa có initialCategory và modal đang mở hoặc uncontrolled)
-  const isModalOpen = open === undefined || open;
   const categoryQuery = useCategory({
     categoryId,
     queryConfig: {
-      enabled: !initialCategory && isModalOpen,
+      enabled: !initialCategory,
     },
   });
   const category = initialCategory ?? categoryQuery.data?.data;
@@ -56,34 +82,46 @@ export const UpdateCategory = ({
       onSuccess: (res) => {
         addNotification({
           type: "success",
-          title: res.message,
+          title: res.message || "Cập nhật danh mục thành công",
         });
-        onOpenChange?.(false);
       },
     },
   });
 
-  // Chuyển đổi dữ liệu cây danh mục
   const treeData = React.useMemo(() => {
-    if (!isModalOpen || !categories) return [];
-    return transformCategoriesToTreeData(categories, categoryId);
-  }, [categories, categoryId, isModalOpen]);
-
-  const defaultTrigger = (
-    <Button size="sm">
-      <Pen className="size-4" />
-    </Button>
-  );
-
-  const formId = `update-category-${categoryId}`;
+    const excluded = category
+      ? collectSubtreeIds(category)
+      : new Set<number>([categoryId]);
+    return transformCategoriesToTreeData(categories, excluded);
+  }, [categories, category, categoryId]);
 
   return (
     <FormDrawer
-      open={open}
-      onOpenChange={onOpenChange}
       isDone={updateCategoryMutation.isSuccess}
-      triggerButton={triggerButton === null ? undefined : (triggerButton ?? defaultTrigger)}
-      title="Sửa danh mục"
+      triggerButton={
+        compact ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="size-7 p-0 text-muted-foreground hover:text-foreground"
+            aria-label={`Chỉnh sửa danh mục ${category?.name ?? categoryId}`}
+            title="Chỉnh sửa danh mục"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Pen className="size-3.5" />
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            icon={<Pen className="size-3.5" />}
+          >
+            Chỉnh sửa
+          </Button>
+        )
+      }
+      title={`Chỉnh sửa: ${category?.name ?? "Danh mục"}`}
+      description="Đổi tên, mô tả hoặc di chuyển danh mục sang nhánh cha khác (để trống nếu muốn chuyển ra danh mục gốc)."
       submitButton={
         <Button
           form={formId}
@@ -91,7 +129,7 @@ export const UpdateCategory = ({
           size="sm"
           isLoading={updateCategoryMutation.isPending}
         >
-          Submit
+          Lưu thay đổi
         </Button>
       }
     >
@@ -100,7 +138,8 @@ export const UpdateCategory = ({
         onSubmit={(values) => {
           updateCategoryMutation.mutate({
             data: {
-              ...values,
+              name: values.name,
+              description: values.description,
               parentId: values.parentId ? Number(values.parentId) : null,
             },
             categoryId,
@@ -110,26 +149,29 @@ export const UpdateCategory = ({
           defaultValues: {
             name: category?.name ?? "",
             description: category?.description ?? "",
-            parentId: category?.parent?.id ? String(category.parent.id) : null,
+            parentId: category?.parent?.id
+              ? (String(category.parent.id) as unknown as number)
+              : null,
           },
         }}
         schema={updateCategoryInputSchema}
+        className="space-y-4"
       >
         {({ register, formState }) => (
           <>
             <Input
-              label="Name"
+              label="Tên danh mục"
               error={formState.errors["name"]}
               registration={register("name")}
             />
             <Textarea
-              label="Description"
+              label="Mô tả danh mục"
               error={formState.errors["description"]}
               registration={register("description")}
             />
             <TreeSelect
-              label="Parent"
-              placeholder="Select parent category..."
+              label="Danh mục cha"
+              placeholder="Chọn danh mục cha (hoặc bỏ trống để làm danh mục gốc)..."
               error={formState.errors["parentId"]}
               registration={register("parentId")}
               data={treeData}

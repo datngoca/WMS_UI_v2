@@ -1,19 +1,17 @@
-import { QueryClient } from "@tanstack/react-query";
-
 import { ContentLayout } from "@/components/layouts";
-import { getCategoriesQueryOptions } from "@/features/categories/api/get-categories";
 import { CategoriesView } from "@/features/categories/components/categories-view/categories-view";
-
-export const clientLoader = (queryClient: QueryClient) => async () => {
-  const query = getCategoriesQueryOptions();
-  return queryClient.query(query);
-};
+import { CreateCategory } from "@/features/categories/components/create-category";
 
 const CategoryRoute = () => {
   return (
-    <ContentLayout title="Danh mục" noPadding className="flex-1 min-h-0">
+    <ContentLayout
+      title="Danh mục sản phẩm"
+      description="Tổ chức cây phân nhóm ngành hàng đa cấp và tra cứu sản phẩm thuộc từng nhánh"
+      actions={<CreateCategory />}
+    >
       <CategoriesView />
     </ContentLayout>
   );
 };
+
 export default CategoryRoute;

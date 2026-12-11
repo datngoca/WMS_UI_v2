@@ -1,49 +1,41 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api-client";
-import { type MutationConfig } from "@/lib/react-query";
-import { type ApiResponse, type Product } from "@/types/api";
-
-import { createProductInputSchema, type CreateProductInput } from "./create-product";
-import { getProductsQueryOptions } from "./get-products";
-import { getProductQueryOptions } from "./get-product";
-
-export const updateProductInputSchema = createProductInputSchema;
-
-export type UpdateProductInput = CreateProductInput;
+import type { MutationConfig } from "@/lib/react-query";
+import type { ApiResponse, Product } from "@/types/api";
+import type { ProductFormInput } from "./create-product";
 
 export const updateProduct = ({
   productId,
   data,
 }: {
   productId: number;
-  data: UpdateProductInput;
+  data: ProductFormInput;
 }): Promise<ApiResponse<Product>> => {
-  return api.put(`/products/${productId}`, data);
-};
-
-type UseUpdateProductOptions = {
-  mutationConfig?: MutationConfig<typeof updateProduct>;
+  return api.put(`/products/${productId}`, {
+    ...data,
+    sku: data.sku?.trim() || null,
+    imageUrl: data.imageUrl?.trim() || null,
+    description: data.description?.trim() || null,
+  });
 };
 
 export const useUpdateProduct = ({
   mutationConfig,
-}: UseUpdateProductOptions = {}) => {
+}: {
+  mutationConfig?: MutationConfig<typeof updateProduct>;
+} = {}) => {
   const queryClient = useQueryClient();
-
-  const { onSuccess, ...restConfig } = mutationConfig || {};
+  const { onSuccess, ...rest } = mutationConfig || {};
 
   return useMutation({
-    onSuccess: (data, variables, ...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getProductsQueryOptions().queryKey,
-      });
-      queryClient.invalidateQueries({
-        queryKey: getProductQueryOptions(variables.productId).queryKey,
-      });
-      onSuccess?.(data, variables, ...args);
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+      queryClient.invalidateQueries({ queryKey: ["product"] });
+      queryClient.invalidateQueries({ queryKey: ["inventories"] });
+      onSuccess?.(...args);
     },
-    ...restConfig,
+    ...rest,
     mutationFn: updateProduct,
   });
 };

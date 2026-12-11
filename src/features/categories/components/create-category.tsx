@@ -1,72 +1,74 @@
+import { Plus } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Form, FormDrawer, Input, Textarea } from "@/components/ui/form";
 import { useNotifications } from "@/components/ui/notifications";
 import {
   type CreateCategoryInput,
   createCategoryInputSchema,
   useCreateCategory,
 } from "../api/create-categrory";
-import {
-  Form,
-  FormDrawer,
-  Input,
-  Textarea,
-} from "@/components/ui/form";
-import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
 
 type CreateCategoryProps = {
-  parent?: { id: number; name: string } | null;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  triggerButton?: React.ReactElement | null;
+  parent?: { id: number; name: string };
+  compact?: boolean;
 };
 
 export const CreateCategory = ({
   parent,
-  open,
-  onOpenChange,
-  triggerButton,
+  compact = false,
 }: CreateCategoryProps) => {
   const { addNotification } = useNotifications();
+  const formId = parent ? `create-category-sub-${parent.id}` : "create-category-root";
+
   const createCategoryMutation = useCreateCategory({
     mutationConfig: {
       onSuccess: (value) => {
         addNotification({
           type: "success",
-          title: value.message,
+          title: value.message || "Tạo danh mục thành công",
         });
-        onOpenChange?.(false);
       },
     },
   });
-  const formId = parent ? `create-category-${parent.id}` : "create-category-root";
 
   const onSubmit = (values: CreateCategoryInput) => {
-    const data = { ...values, parentId: parent?.id ?? null };
-    console.log("Create category data:", data);
-    createCategoryMutation.mutate({ data });
+    createCategoryMutation.mutate({
+      data: {
+        name: values.name,
+        description: values.description,
+        parentId: parent?.id ?? null,
+      },
+    });
   };
-
-  const defaultTriggerButton = !parent ? (
-    <Button size="sm" icon={<Plus className="size-4" />}>
-      Thêm danh mục
-    </Button>
-  ) : (
-    <Button
-      size="sm"
-      variant="outline"
-      className="hover:text-primary hover:bg-secondary"
-    >
-      <Plus className="size-3" />
-    </Button>
-  );
 
   return (
     <FormDrawer
-      open={open}
-      onOpenChange={onOpenChange}
       isDone={createCategoryMutation.isSuccess}
-      triggerButton={triggerButton === null ? undefined : (triggerButton ?? defaultTriggerButton)}
-      title={parent ? `Thêm danh mục con cho "${parent.name}"` : "Tạo danh mục mới"}
+      triggerButton={
+        compact ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="size-7 p-0 text-muted-foreground hover:text-primary"
+            aria-label={`Thêm danh mục con vào ${parent?.name ?? "gốc"}`}
+            title={parent ? `Thêm danh mục con vào "${parent.name}"` : "Thêm danh mục"}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Plus className="size-3.5" />
+          </Button>
+        ) : (
+          <Button size="sm" icon={<Plus className="size-4" />}>
+            {parent ? "Thêm danh mục con" : "Thêm danh mục gốc"}
+          </Button>
+        )
+      }
+      title={parent ? `Thêm danh mục con` : "Thêm danh mục gốc mới"}
+      description={
+        parent
+          ? `Danh mục mới sẽ trực thuộc nhánh "${parent.name}".`
+          : "Khởi tạo nhóm ngành hàng cấp cao nhất trong hệ thống kho."
+      }
       submitButton={
         <Button
           form={formId}
@@ -74,7 +76,7 @@ export const CreateCategory = ({
           size="sm"
           isLoading={createCategoryMutation.isPending}
         >
-          Submit
+          Tạo danh mục
         </Button>
       }
     >
@@ -82,31 +84,38 @@ export const CreateCategory = ({
         id={formId}
         onSubmit={onSubmit}
         schema={createCategoryInputSchema}
+        options={{
+          defaultValues: {
+            name: "",
+            description: "",
+            parentId: parent?.id ?? null,
+          },
+        }}
+        className="space-y-4"
       >
         {({ register, formState }) => (
           <>
+            {parent && (
+              <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">
+                <span className="text-muted-foreground">Danh mục cha: </span>
+                <span className="font-semibold text-foreground">{parent.name}</span>
+              </div>
+            )}
+
             <Input
-              label="Name"
-              info="Enter name of Category"
+              label="Tên danh mục"
+              info="Tên danh mục phải là duy nhất trong hệ thống (tự động tạo đường dẫn slug)."
               error={formState.errors["name"]}
               registration={register("name")}
-              placeholder="Organic Tropical Fruits"
+              placeholder="Ví dụ: Thiết bị điện tử, Đồ uống đóng lon..."
             />
 
             <Textarea
-              label="Description"
-              info="Optional summary of your category."
+              label="Mô tả danh mục"
               error={formState.errors["description"]}
               registration={register("description")}
-              placeholder="Tell us a little bit about category..."
+              placeholder="Ghi chú đặc điểm bảo quản hoặc phân loại hàng hóa..."
             />
-            {parent && (
-              <Input
-                value={parent.name}
-                disabled
-                label="Parent"
-              />
-            )}
           </>
         )}
       </Form>

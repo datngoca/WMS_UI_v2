@@ -5,27 +5,19 @@ import { api } from "@/lib/api-client";
 import { type MutationConfig } from "@/lib/react-query";
 import { type ApiResponse } from "@/types/api";
 
-import { getCategoriesQueryOptions } from "./get-categories";
-
 export const createCategoryInputSchema = z.object({
-  name: z.string().min(1, "Name is required"),
+  name: z.string().min(1, "Vui lòng nhập tên danh mục"),
   description: z.string().optional().nullable(),
   parentId: z.number().optional().nullable(),
 });
 
 export type CreateCategoryInput = z.infer<typeof createCategoryInputSchema>;
 
-type CategoryRequest = {
-  name: string;
-  descriptipon: string;
-  parentId: number;
-};
-
 export const createCategory = ({
   data,
 }: {
   data: CreateCategoryInput;
-}): Promise<ApiResponse<CategoryRequest>> => api.post(`/categories`, data);
+}): Promise<ApiResponse<void>> => api.post(`/categories`, data);
 
 type UseCreateCategoryOptions = {
   mutationConfig?: MutationConfig<typeof createCategory>;
@@ -40,9 +32,7 @@ export const useCreateCategory = ({
 
   return useMutation({
     onSuccess: (...args) => {
-      queryClient.invalidateQueries({
-        queryKey: getCategoriesQueryOptions().queryKey,
-      });
+      queryClient.invalidateQueries({ queryKey: ["categories"] });
       onSuccess?.(...args);
     },
     ...restConfig,

@@ -1,17 +1,19 @@
-import { QueryClient } from "@tanstack/react-query";
-
 import { ContentLayout } from "@/components/layouts";
-import { getInventoryQueryOptions } from "@/features/inventory/api/get-inventory";
-import { InventoryView } from "@/features/inventory/components";
-
-export const clientLoader = (queryClient: QueryClient) => async () => {
-  const query = getInventoryQueryOptions();
-  return queryClient.query(query);
-};
+import { InventoryView } from "@/features/inventory/components/inventory-view";
+import { StockMovementDrawer } from "@/features/inventory/components/stock-movement-drawer";
 
 const InventoryRoute = () => {
   return (
-    <ContentLayout title="Tồn kho" className="flex-1 min-h-0">
+    <ContentLayout
+      title="Tồn kho Nhập / Xuất"
+      description="Theo dõi số lượng tồn thực tế theo từng mã SKU và lập phiếu nhập/xuất kho tức thời"
+      actions={
+        <>
+          <StockMovementDrawer mode="outbound" />
+          <StockMovementDrawer mode="inbound" />
+        </>
+      }
+    >
       <InventoryView />
     </ContentLayout>
   );

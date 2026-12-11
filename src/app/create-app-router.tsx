@@ -1,9 +1,10 @@
 // @refresh reset
 import { QueryClient } from "@tanstack/react-query";
-import { createBrowserRouter } from "react-router-dom";
+import * as React from "react";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import { paths } from "@/config/paths";
-import AppRoot from "./routes/app/root";
+import AppRoot, { ErrorBoundary as AppRootErrorBoundary } from "./routes/app/root";
 
 export const HydrateFallback = () => (
   <div className="flex h-screen w-full items-center justify-center bg-background">
@@ -11,18 +12,31 @@ export const HydrateFallback = () => (
   </div>
 );
 
-export const convert = (queryClient: QueryClient) => (m: any) => {
-  const { clientLoader, clientAction, default: Component, ...rest } = m;
-  return {
-    ...rest,
-    loader: clientLoader?.(queryClient),
-    action: clientAction?.(queryClient),
-    Component,
+// eslint-disable-next-line react-refresh/only-export-components
+export const convert =
+  (queryClient: QueryClient) =>
+  (m: {
+    clientLoader?: (qc: QueryClient) => unknown;
+    clientAction?: (qc: QueryClient) => unknown;
+    default: React.ComponentType;
+    [key: string]: unknown;
+  }) => {
+    const { clientLoader, clientAction, default: Component, ...rest } = m;
+    return {
+      ...rest,
+      loader: clientLoader?.(queryClient) as never,
+      action: clientAction?.(queryClient) as never,
+      Component,
+    };
   };
-};
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const createAppRouter = (queryClient: QueryClient) =>
   createBrowserRouter([
+    {
+      path: paths.home.path,
+      element: <Navigate to={paths.app.dashboard.getHref()} replace />,
+    },
     {
       path: paths.auth.register.path,
       lazy: () => import("./routes/auth/register").then(convert(queryClient)),
@@ -31,23 +45,16 @@ export const createAppRouter = (queryClient: QueryClient) =>
       path: paths.auth.login.path,
       lazy: () => import("./routes/auth/login").then(convert(queryClient)),
     },
-    // {
-    //     path:paths.auth.verifyEmail.path,
-    //     lazy:()=> import('./routes/auth/verify-email').then(convert(queryClient)),
-    // },
-    // {
-    //     path:paths.auth.forgotPassword.path,
-    //     lazy:()=> import('./routes/auth/forgot-password').then(convert(queryClient)),
-    // },
-    // {
-    //     path:paths.auth.resetPassword.path,
-    //     lazy:()=> import('./routes/auth/reset-password').then(convert(queryClient)),
-    // },
     {
       path: paths.app.root.path,
       element: <AppRoot />,
+      errorElement: <AppRootErrorBoundary />,
       HydrateFallback,
       children: [
+        {
+          index: true,
+          element: <Navigate to={paths.app.dashboard.getHref()} replace />,
+        },
         {
           path: paths.app.dashboard.path,
           lazy: () =>
@@ -71,6 +78,10 @@ export const createAppRouter = (queryClient: QueryClient) =>
           lazy: () => import("./routes/app/order").then(convert(queryClient)),
         },
         {
+          path: paths.app.pos.path,
+          lazy: () => import("./routes/app/pos").then(convert(queryClient)),
+        },
+        {
           path: paths.app.customer.path,
           lazy: () =>
             import("./routes/app/customer").then(convert(queryClient)),
@@ -85,9 +96,9 @@ export const createAppRouter = (queryClient: QueryClient) =>
           lazy: () => import("./routes/app/unit").then(convert(queryClient)),
         },
         {
-          path: paths.app.pos.path,
-          lazy: () => import("./routes/app/pos").then(convert(queryClient)),
-        }
+          path: paths.app.profile.path,
+          lazy: () => import("./routes/app/profile").then(convert(queryClient)),
+        },
       ],
     },
     {

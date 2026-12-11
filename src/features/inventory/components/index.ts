@@ -1,2 +1,2 @@
 export * from "./inventory-view";
-export * from "./stock-modal";
+export * from "./stock-movement-drawer";

@@ -1,18 +1,15 @@
-import { QueryClient } from "@tanstack/react-query";
-
 import { ContentLayout } from "@/components/layouts";
-import { getOrdersQueryOptions } from "@/features/orders/api/get-orders";
-import { OrdersView } from "@/features/orders/components";
-
-export const clientLoader = (queryClient: QueryClient) => async () => {
-  const query = getOrdersQueryOptions();
-  return queryClient.query(query);
-};
+import { CreateOrderDrawer } from "@/features/orders/components/order-drawers";
+import { OrdersList } from "@/features/orders/components/orders-list";
 
 const OrderRoute = () => {
   return (
-    <ContentLayout title="Đơn hàng" className="flex-1 min-h-0">
-      <OrdersView />
+    <ContentLayout
+      title="Đơn hàng & Xuất bán"
+      description="Tạo đơn bán hàng POS tự động trừ kho, tra cứu hóa đơn và hủy đơn hoàn tồn kho"
+      actions={<CreateOrderDrawer />}
+    >
+      <OrdersList />
     </ContentLayout>
   );
 };

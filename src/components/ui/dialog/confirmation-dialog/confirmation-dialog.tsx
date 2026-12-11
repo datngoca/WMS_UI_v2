@@ -1,18 +1,19 @@
-import { CircleAlert, Info } from 'lucide-react';
-import * as React from 'react';
-import { useEffect } from 'react';
+import { CircleAlert, Info } from "lucide-react";
+import * as React from "react";
+import { useEffect } from "react";
 
-import { Button } from '@/components/ui/button';
-import { useDisclosure } from '@/hooks/use-disclosure';
+import { Button } from "@/components/ui/button";
+import { useDisclosure } from "@/hooks/use-disclosure";
 
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '../dialog';
+} from "../dialog";
 
 export type ConfirmationDialogProps = {
   triggerButton: React.ReactElement;
@@ -20,7 +21,7 @@ export type ConfirmationDialogProps = {
   title: string;
   body?: string;
   cancelButtonText?: string;
-  icon?: 'danger' | 'info';
+  icon?: "danger" | "info";
   isDone?: boolean;
 };
 
@@ -28,13 +29,13 @@ export const ConfirmationDialog = ({
   triggerButton,
   confirmButton,
   title,
-  body = '',
-  cancelButtonText = 'Cancel',
-  icon = 'danger',
+  body = "",
+  cancelButtonText = "Hủy bỏ",
+  icon = "danger",
   isDone = false,
 }: ConfirmationDialogProps) => {
   const { close, open, isOpen } = useDisclosure();
-  const cancelButtonRef = React.useRef(null);
+  const cancelButtonRef = React.useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (isDone) {
@@ -45,8 +46,8 @@ export const ConfirmationDialog = ({
   return (
     <Dialog
       open={isOpen}
-      onOpenChange={(isOpen) => {
-        if (!isOpen) {
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
           close();
         } else {
           open();
@@ -54,33 +55,37 @@ export const ConfirmationDialog = ({
       }}
     >
       <DialogTrigger asChild>{triggerButton}</DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader className="flex">
-          <DialogTitle className="flex items-center gap-2">
-            {' '}
-            {icon === 'danger' && (
-              <CircleAlert className="size-6 text-red-600" aria-hidden="true" />
+      <DialogContent className="sm:max-w-[440px]">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2.5 font-display text-base font-bold">
+            {icon === "danger" && (
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-destructive/12 text-destructive">
+                <CircleAlert className="size-4.5" aria-hidden="true" />
+              </span>
             )}
-            {icon === 'info' && (
-              <Info className="size-6 text-blue-600" aria-hidden="true" />
+            {icon === "info" && (
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-info/12 text-info">
+                <Info className="size-4.5" aria-hidden="true" />
+              </span>
             )}
-            {title}
+            <span>{title}</span>
           </DialogTitle>
+          <DialogDescription className={body ? "pt-2 text-sm text-muted-foreground leading-relaxed" : "sr-only"}>
+            {body || title}
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-          {body && (
-            <div className="mt-2">
-              <p>{body}</p>
-            </div>
-          )}
-        </div>
-
-        <DialogFooter>
-          {confirmButton}
-          <Button ref={cancelButtonRef} variant="outline" onClick={close}>
+        <DialogFooter className="mt-2 gap-2 sm:justify-end">
+          <Button
+            ref={cancelButtonRef}
+            variant="outline"
+            size="sm"
+            type="button"
+            onClick={close}
+          >
             {cancelButtonText}
           </Button>
+          {confirmButton}
         </DialogFooter>
       </DialogContent>
     </Dialog>

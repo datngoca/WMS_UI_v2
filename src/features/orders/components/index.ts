@@ -1,2 +1,2 @@
-export * from "./orders-view";
-export * from "./order-detail-drawer";
+export * from "./orders-list";
+export * from "./order-drawers";
