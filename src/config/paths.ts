@@ -3,6 +3,20 @@ export const paths = {
     path: "/",
     getHref: () => "/",
   },
+  shop: {
+    path: "/shop",
+    getHref: () => "/shop",
+  },
+  shopCategory: {
+    path: "/shop/danh-muc/:categorySlug",
+    getHref: (categorySlug: string) =>
+      `/shop/danh-muc/${encodeURIComponent(categorySlug)}`,
+  },
+  shopProduct: {
+    path: "/shop/san-pham/:productSlug",
+    getHref: (productSlug: string) =>
+      `/shop/san-pham/${encodeURIComponent(productSlug)}`,
+  },
 
   auth: {
     register: {

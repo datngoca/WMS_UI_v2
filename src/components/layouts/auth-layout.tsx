@@ -2,6 +2,8 @@ import { Boxes, CheckCircle2, ShieldCheck } from "lucide-react";
 import * as React from "react";
 
 import { Head } from "@/components/seo";
+import { Link } from "@/components/ui/link";
+import { paths } from "@/config/paths";
 
 type AuthLayoutProps = {
   title: string;
@@ -58,7 +60,12 @@ export const AuthLayout = ({ title, subtitle, children }: AuthLayoutProps) => {
 
           <div className="flex items-center justify-between border-t border-border pt-5 text-xs text-muted-foreground">
             <span>WMS Enterprise Logistics</span>
-            <span>Xác thực bảo mật phiên làm việc</span>
+            <Link
+              to={paths.shop.getHref()}
+              className="font-medium text-primary hover:underline"
+            >
+              Xem gian hàng sản phẩm →
+            </Link>
           </div>
         </aside>
 

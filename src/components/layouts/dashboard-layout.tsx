@@ -16,6 +16,7 @@ import {
   Ruler,
   ShieldUser,
   ShoppingCart,
+  Store,
   Sun,
   UserRound,
   UsersRound,
@@ -306,6 +307,18 @@ export const DashboardLayout = ({
 
           {/* Right Header Utilities */}
           <div className="flex items-center gap-2">
+            {/* Link to Public Storefront */}
+            <Button
+              variant="outline"
+              size="sm"
+              className="hidden h-9 gap-1.5 rounded-lg sm:inline-flex"
+              onClick={() => navigate(paths.shop.getHref())}
+              title="Mở trang trưng bày sản phẩm cho khách"
+            >
+              <Store className="size-3.5 text-primary" />
+              <span className="text-xs font-semibold">Gian hàng</span>
+            </Button>
+
             {/* Theme Toggle */}
             <Button
               variant="outline"

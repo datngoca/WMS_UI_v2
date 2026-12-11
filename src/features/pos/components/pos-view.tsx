@@ -959,13 +959,18 @@ export const PosView = () => {
       )}
 
       {/* Cart lines */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-3.5">
+      <div
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto px-3.5",
+          cart.length === 0 && "flex items-center justify-center",
+        )}
+      >
         {cart.length === 0 ? (
           <EmptyState
             icon={ShoppingBag}
             title="Đơn hàng đang trống"
             description="Chọn sản phẩm ở danh mục bên trái, hoặc quét mã vạch để thêm nhanh vào đơn."
-            className="my-4 border-0 bg-transparent px-2 py-8"
+            className="border-0 bg-transparent px-2 py-4"
           />
         ) : (
           <ul className="divide-y divide-border">

@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Allow: /shop
+Allow: /shop/danh-muc/
+Allow: /shop/san-pham/
+Disallow: /app
+Disallow: /app/
+Disallow: /auth
+Disallow: /auth/
+Disallow: /api/
+
+Sitemap: /sitemap.xml

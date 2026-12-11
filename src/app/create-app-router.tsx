@@ -35,7 +35,19 @@ export const createAppRouter = (queryClient: QueryClient) =>
   createBrowserRouter([
     {
       path: paths.home.path,
-      element: <Navigate to={paths.app.dashboard.getHref()} replace />,
+      element: <Navigate to={paths.shop.getHref()} replace />,
+    },
+    {
+      path: paths.shop.path,
+      lazy: () => import("./routes/shop").then(convert(queryClient)),
+    },
+    {
+      path: paths.shopCategory.path,
+      lazy: () => import("./routes/shop").then(convert(queryClient)),
+    },
+    {
+      path: paths.shopProduct.path,
+      lazy: () => import("./routes/shop-product").then(convert(queryClient)),
     },
     {
       path: paths.auth.register.path,

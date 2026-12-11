@@ -1,0 +1,52 @@
+name: Deploy WMS Frontend to VPS
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install & Build Production
+        env:
+          VITE_APP_API_URL: /api
+          VITE_APP_URL: https://wms.datngoc.site
+        run: |
+          npm ci
+          npm run build
+          tar -czf dist.tar.gz -C dist .
+
+      - name: Setup SSH Key
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Upload & Atomic Swap Static Build
+        run: |
+          scp -i ~/.ssh/deploy_key dist.tar.gz "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/tmp/wms-dist.tar.gz"
+          ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" "
+            set -e
+            rm -rf /var/www/wms-ui/dist_new
+            mkdir -p /var/www/wms-ui/dist_new
+            tar -xzf /tmp/wms-dist.tar.gz -C /var/www/wms-ui/dist_new
+            rm -f /tmp/wms-dist.tar.gz
+            chmod -R a+rX /var/www/wms-ui/dist_new
+            rm -rf /var/www/wms-ui/dist_old
+            if [ -d /var/www/wms-ui/dist ]; then mv /var/www/wms-ui/dist /var/www/wms-ui/dist_old; fi
+            mv /var/www/wms-ui/dist_new /var/www/wms-ui/dist
+            rm -rf /var/www/wms-ui/dist_old
+            echo 'Frontend deployed!'
+          "

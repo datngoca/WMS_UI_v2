@@ -67,7 +67,7 @@ const DialogHeader = ({
     {...props}
   />
 );
-DialogHeader.display = "DialogHeader";
+DialogHeader.displayName = "DialogHeader";
 
 const DialogFooter = ({
   className,
@@ -110,7 +110,7 @@ const DialogDescription = ({
     {...props}
   />
 );
-DialogDescription.displayName = DialogPrimitive.Description;
+DialogDescription.displayName = DialogPrimitive.Description.displayName;
 
 export {
   Dialog,

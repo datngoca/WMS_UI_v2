@@ -1,4 +1,14 @@
-import { ImageIcon, Pen, Plus, Sparkles, Trash2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  Camera,
+  ImageIcon,
+  Pen,
+  Plus,
+  ScanBarcode,
+  Search,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import * as React from "react";
 import { type FieldError } from "react-hook-form";
 
@@ -14,6 +24,7 @@ import {
 import { useNotifications } from "@/components/ui/notifications";
 import type { TreeNodeData } from "@/components/ui/tree-select";
 import { useCategories } from "@/features/categories/api/get-categories";
+import { PosScannerModal } from "@/features/pos/components/pos-scanner-modal";
 import { useUnits } from "@/features/units/api/get-units";
 import type { Category, Product } from "@/types/api";
 
@@ -23,6 +34,7 @@ import {
   useCreateProduct,
 } from "../api/create-product";
 import { generateProductSku } from "../api/generate-sku";
+import { lookupProductFromScanner } from "../api/lookup-product-scanner";
 import { useUpdateProduct } from "../api/update-product";
 
 const mapCategoriesToTree = (items: Category[] = []): TreeNodeData[] =>
@@ -43,7 +55,12 @@ const ProductFormFields = ({
   initialProduct,
   onSubmit,
 }: ProductFormFieldsProps) => {
+  const queryClient = useQueryClient();
+  const { addNotification } = useNotifications();
   const [isGeneratingSku, setIsGeneratingSku] = React.useState(false);
+  const [scannerOpen, setScannerOpen] = React.useState(false);
+  const [lookupCode, setLookupCode] = React.useState("");
+  const [isLookingUp, setIsLookingUp] = React.useState(false);
   const categoriesQuery = useCategories({});
   const unitsQuery = useUnits({ page: 1, size: 100 });
 
@@ -138,6 +155,100 @@ const ProductFormFields = ({
           }
         };
 
+        const handleScannerLookup = async (rawCode: string) => {
+          const trimmed = rawCode.trim();
+          if (!trimmed) return;
+
+          setIsLookingUp(true);
+          try {
+            const res = await lookupProductFromScanner(trimmed);
+            const extracted = res.extractedSku || trimmed;
+
+            if (res.status === "SUCCESS" && res.product) {
+              const p = res.product;
+              // Đồng bộ lại danh mục & đơn vị mới vừa được service tự tạo trong DB
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["categories"] }),
+                queryClient.invalidateQueries({ queryKey: ["units"] }),
+              ]);
+
+              if (p.name) {
+                setValue("name", p.name, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                });
+              }
+              if (p.sku || extracted) {
+                setValue("sku", p.sku || extracted, { shouldDirty: true });
+              }
+              if (p.description) {
+                setValue("description", p.description, { shouldDirty: true });
+              }
+              if (p.imageUrl) {
+                setValue("imageUrl", p.imageUrl, { shouldDirty: true });
+              }
+              if (p.categories && p.categories.length > 0) {
+                setValue("categories", p.categories, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                });
+              }
+              if (p.productUnits && p.productUnits.length > 0) {
+                setValue(
+                  "productUnits",
+                  p.productUnits.map((u, idx) => ({
+                    unitId: u.unitId || allUnits[0]?.id || 1,
+                    exchangeValue: Number(u.exchangeValue) || 1,
+                    price: Number(u.price) || 0,
+                    sku: u.sku || "",
+                    barcode: u.barcode || (idx === 0 ? extracted : ""),
+                    imageUrl: u.imageUrl || "",
+                    isBaseUnit: idx === 0 ? true : Boolean(u.isBaseUnit),
+                  })),
+                  { shouldDirty: true, shouldValidate: true },
+                );
+              }
+              if (p.specs && p.specs.length > 0) {
+                setValue("specs", p.specs, { shouldDirty: true });
+              }
+
+              addNotification({
+                type: "success",
+                title: "Đã tự động điền từ mã quét",
+                message: `Tìm thấy sản phẩm "${p.name}" (${p.productUnits?.length ?? 0} quy cách đóng gói).`,
+              });
+            } else {
+              // Không tìm thấy trên Lotte Mart -> điền sẵn mã vạch vào đơn vị cơ sở
+              const nextUnits = watchedUnits.map((u, idx) =>
+                idx === 0 ? { ...u, barcode: extracted } : u,
+              );
+              setValue("productUnits", nextUnits, { shouldDirty: true });
+              if (!watch("sku")) {
+                setValue("sku", extracted, { shouldDirty: true });
+              }
+              addNotification({
+                type: "info",
+                title: "Đã điền mã vạch vào sản phẩm",
+                message:
+                  res.message ||
+                  `Chưa có dữ liệu tự động cho mã "${extracted}", bạn có thể nhập thông tin thủ công.`,
+              });
+            }
+          } catch (err) {
+            const msg =
+              err instanceof Error
+                ? err.message
+                : "Không kết nối được tới dịch vụ quét mã (cổng 8000).";
+            addNotification({
+              type: "error",
+              title: "Lỗi tra cứu mã quét",
+              message: msg,
+            });
+          } finally {
+            setIsLookingUp(false);
+          }
+        };
+
         const addUnitRow = () => {
           setValue(
             "productUnits",
@@ -199,6 +310,70 @@ const ProductFormFields = ({
 
         return (
           <>
+            {/* Khối Quét QR / Barcode tự động điền thông tin (WMS_SCANNER_QR) */}
+            {!initialProduct && (
+              <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ScanBarcode className="size-4 text-primary shrink-0" />
+                    <span className="font-display text-xs font-bold text-foreground">
+                      Quét QR / Mã vạch điền nhanh thông tin
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="default"
+                    className="h-7 gap-1.5 px-2.5 text-xs"
+                    onClick={() => setScannerOpen(true)}
+                    icon={<Camera className="size-3.5" />}
+                  >
+                    Mở Camera quét
+                  </Button>
+                </div>
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={lookupCode}
+                    onChange={(e) => setLookupCode(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleScannerLookup(lookupCode);
+                      }
+                    }}
+                    placeholder="Nhập hoặc quét mã vạch / QR để tự điền tên, giá, đơn vị..."
+                    className="h-9 flex-1 rounded-lg border border-input bg-card px-3 font-mono text-xs text-foreground placeholder:font-sans placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-9 shrink-0 px-3 text-xs"
+                    isLoading={isLookingUp}
+                    disabled={!lookupCode.trim()}
+                    onClick={() => handleScannerLookup(lookupCode)}
+                    icon={<Search className="size-3.5" />}
+                  >
+                    Tra cứu
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <PosScannerModal
+              isOpen={scannerOpen}
+              onClose={() => setScannerOpen(false)}
+              title="Quét mã sản phẩm (Barcode / QR)"
+              description="Quét mã vạch sản phẩm để tự động điền tên, danh mục và quy cách đóng gói"
+              onScanSuccess={(code) => {
+                setLookupCode(code);
+                setScannerOpen(false);
+                handleScannerLookup(code);
+              }}
+            />
+
             {/* Khối 1: Thông tin cơ bản */}
             <div className="space-y-4">
               <h3 className="font-display text-sm font-bold text-foreground border-b border-border pb-2">

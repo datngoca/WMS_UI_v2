@@ -91,8 +91,9 @@ async function silentRefreshAccessToken(): Promise<string | null> {
 
 function redirectToLogin() {
   useAuthStore.getState().clearSession();
-  if (!window.location.pathname.startsWith("/auth/")) {
-    const redirectTo = window.location.pathname + window.location.search;
+  const path = window.location.pathname;
+  if (!path.startsWith("/auth/") && !path.startsWith("/shop")) {
+    const redirectTo = path + window.location.search;
     window.location.href = paths.auth.login.getHref(redirectTo);
   }
 }
