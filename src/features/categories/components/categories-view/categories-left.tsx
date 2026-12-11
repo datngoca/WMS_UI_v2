@@ -101,21 +101,21 @@ export const CategoriesListTree = ({
       className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xs"
       aria-label="Cây danh mục sản phẩm"
     >
-      <div className="space-y-3 border-b border-border p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div>
+      <div className="space-y-3 border-b border-border p-3.5 sm:p-4">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
             <h2 className="font-display text-sm font-bold text-foreground">
               Cây phân cấp ngành hàng
             </h2>
             <p className="text-xs text-muted-foreground">
-              Chọn một nhánh để xem chi tiết & hàng hóa
+              Chạm vào một nhánh để xem chi tiết &amp; thao tác
             </p>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1.5">
             <Button
               variant="outline"
               size="sm"
-              className="h-7 px-2 text-xs"
+              className="h-8 flex-1 px-2.5 text-xs sm:h-7 sm:flex-none sm:px-2"
               onClick={handleExpandAll}
               title="Mở rộng toàn bộ cây"
             >
@@ -125,7 +125,7 @@ export const CategoriesListTree = ({
             <Button
               variant="outline"
               size="sm"
-              className="h-7 px-2 text-xs"
+              className="h-8 flex-1 px-2.5 text-xs sm:h-7 sm:flex-none sm:px-2"
               onClick={handleCollapseAll}
               title="Thu gọn toàn bộ cây"
             >
@@ -143,7 +143,7 @@ export const CategoriesListTree = ({
         />
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3">
+      <div className="max-h-[58dvh] flex-1 overflow-y-auto p-2.5 sm:p-3 lg:max-h-[calc(100dvh-290px)]">
         {filteredTree.length === 0 ? (
           <EmptyState
             icon={FolderTree}
