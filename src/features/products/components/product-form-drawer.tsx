@@ -1,7 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Camera,
+  Check,
   ImageIcon,
+  Layers,
   Pen,
   Plus,
   ScanBarcode,
@@ -29,13 +31,18 @@ import { useUnits } from "@/features/units/api/get-units";
 import type { Category, Product } from "@/types/api";
 
 import {
+  createProduct,
   type ProductFormInput,
   productFormSchema,
   useCreateProduct,
 } from "../api/create-product";
 import { generateProductSku } from "../api/generate-sku";
-import { lookupProductFromScanner } from "../api/lookup-product-scanner";
+import {
+  lookupProductFromScanner,
+  type ScannerRelatedVariantDTO,
+} from "../api/lookup-product-scanner";
 import { useUpdateProduct } from "../api/update-product";
+import { formatCurrency } from "@/utils/format";
 
 const mapCategoriesToTree = (items: Category[] = []): TreeNodeData[] =>
   items.map((c) => ({
@@ -61,6 +68,13 @@ const ProductFormFields = ({
   const [scannerOpen, setScannerOpen] = React.useState(false);
   const [lookupCode, setLookupCode] = React.useState("");
   const [isLookingUp, setIsLookingUp] = React.useState(false);
+  const [relatedVariants, setRelatedVariants] = React.useState<
+    ScannerRelatedVariantDTO[]
+  >([]);
+  const [selectedVariantSkus, setSelectedVariantSkus] = React.useState<
+    string[]
+  >([]);
+  const [isCreatingVariants, setIsCreatingVariants] = React.useState(false);
   const categoriesQuery = useCategories({});
   const unitsQuery = useUnits({ page: 1, size: 100 });
 
@@ -78,6 +92,8 @@ const ProductFormFields = ({
       return {
         name: "",
         sku: "",
+        variantGroup: "",
+        variantLabel: "",
         categories: [],
         description: "",
         imageUrl: "",
@@ -99,6 +115,8 @@ const ProductFormFields = ({
     return {
       name: initialProduct.name ?? "",
       sku: initialProduct.sku ?? "",
+      variantGroup: initialProduct.variantGroup ?? "",
+      variantLabel: initialProduct.variantLabel ?? "",
       categories: initialProduct.categories?.map((c) => c.id) ?? [],
       description: initialProduct.description ?? "",
       imageUrl: initialProduct.imageUrl ?? "",
@@ -181,6 +199,12 @@ const ProductFormFields = ({
               if (p.sku || extracted) {
                 setValue("sku", p.sku || extracted, { shouldDirty: true });
               }
+              if (p.variantGroup) {
+                setValue("variantGroup", p.variantGroup, { shouldDirty: true });
+              }
+              if (p.variantLabel) {
+                setValue("variantLabel", p.variantLabel, { shouldDirty: true });
+              }
               if (p.description) {
                 setValue("description", p.description, { shouldDirty: true });
               }
@@ -212,10 +236,17 @@ const ProductFormFields = ({
                 setValue("specs", p.specs, { shouldDirty: true });
               }
 
+              const foundVariants = p.relatedVariants ?? [];
+              setRelatedVariants(foundVariants);
+              setSelectedVariantSkus([]);
+
               addNotification({
                 type: "success",
                 title: "Đã tự động điền từ mã quét",
-                message: `Tìm thấy sản phẩm "${p.name}" (${p.productUnits?.length ?? 0} quy cách đóng gói).`,
+                message:
+                  foundVariants.length > 0
+                    ? `Tìm thấy "${p.name}" và ${foundVariants.length} phân loại cùng dòng (có ảnh riêng).`
+                    : `Tìm thấy sản phẩm "${p.name}" (${p.productUnits?.length ?? 0} quy cách đóng gói).`,
               });
             } else {
               // Không tìm thấy trên Lotte Mart -> điền sẵn mã vạch vào đơn vị cơ sở
@@ -246,6 +277,84 @@ const ProductFormFields = ({
             });
           } finally {
             setIsLookingUp(false);
+          }
+        };
+
+        const toggleVariantSku = (sku: string) => {
+          setSelectedVariantSkus((prev) =>
+            prev.includes(sku) ? prev.filter((s) => s !== sku) : [...prev, sku],
+          );
+        };
+
+        const handleCreateSelectedVariants = async () => {
+          const toCreate = relatedVariants.filter((v) =>
+            selectedVariantSkus.includes(v.sku),
+          );
+          if (toCreate.length === 0) return;
+
+          const activeGroup =
+            watch("variantGroup")?.trim() || toCreate[0].variantGroup;
+          const fallbackCategories = watchedCategories;
+
+          setIsCreatingVariants(true);
+          let createdCount = 0;
+          let skippedCount = 0;
+
+          try {
+            for (const v of toCreate) {
+              const cats =
+                v.categories && v.categories.length > 0
+                  ? v.categories
+                  : fallbackCategories;
+              if (!cats.length) {
+                skippedCount++;
+                continue;
+              }
+              try {
+                await createProduct({
+                  data: {
+                    name: v.name,
+                    sku: v.sku,
+                    variantGroup: activeGroup,
+                    variantLabel: v.variantLabel,
+                    categories: cats,
+                    imageUrl: v.imageUrl || "",
+                    description: "",
+                    specs: [],
+                    productUnits: [
+                      {
+                        unitId: v.unitId || allUnits[0]?.id || 1,
+                        exchangeValue: 1,
+                        price: Number(v.price) || 0,
+                        sku: v.sku,
+                        barcode: v.barcode || v.sku,
+                        imageUrl: v.imageUrl || "",
+                        isBaseUnit: true,
+                      },
+                    ],
+                  },
+                });
+                createdCount++;
+              } catch {
+                skippedCount++;
+              }
+            }
+
+            await queryClient.invalidateQueries({ queryKey: ["products"] });
+            setRelatedVariants((prev) =>
+              prev.filter((v) => !selectedVariantSkus.includes(v.sku)),
+            );
+            setSelectedVariantSkus([]);
+            addNotification({
+              type: createdCount > 0 ? "success" : "warning",
+              title: `Đã tạo ${createdCount} phân loại cùng dòng`,
+              message:
+                skippedCount > 0
+                  ? `${skippedCount} mã đã tồn tại trong kho hoặc thiếu danh mục nên được bỏ qua.`
+                  : `Các phân loại đã được gom vào nhóm "${activeGroup}".`,
+            });
+          } finally {
+            setIsCreatingVariants(false);
           }
         };
 
@@ -359,6 +468,81 @@ const ProductFormFields = ({
                     Tra cứu
                   </Button>
                 </div>
+
+                {/* Gợi ý Phân loại / Biến thể cùng dòng (VD: Pepsi Zero, Dasani 1.5L) có ảnh riêng */}
+                {relatedVariants.length > 0 && (
+                  <div className="mt-3 space-y-2.5 border-t border-primary/20 pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <Layers className="size-3.5 text-primary" />
+                        <span className="text-xs font-bold text-foreground">
+                          Phân loại cùng dòng tìm thấy ({relatedVariants.length})
+                        </span>
+                      </div>
+                      {selectedVariantSkus.length > 0 && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="h-7 px-2.5 text-[11px]"
+                          isLoading={isCreatingVariants}
+                          onClick={handleCreateSelectedVariants}
+                        >
+                          Tạo nhanh {selectedVariantSkus.length} phân loại
+                        </Button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Các mặt hàng này là <strong>biến thể riêng</strong> (khác dung tích/hương vị, tồn kho riêng) nên không gộp vào đơn vị quy đổi. Tick chọn để tạo nhanh cùng nhóm biến thể:
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {relatedVariants.map((v) => {
+                        const checked = selectedVariantSkus.includes(v.sku);
+                        return (
+                          <button
+                            key={v.sku}
+                            type="button"
+                            onClick={() => toggleVariantSku(v.sku)}
+                            className={`flex cursor-pointer items-center gap-2.5 rounded-lg border p-2 text-left transition-all ${
+                              checked
+                                ? "border-primary bg-primary/10 ring-1 ring-primary/30"
+                                : "border-border bg-card hover:border-primary/40"
+                            }`}
+                          >
+                            <div className="relative size-11 shrink-0 overflow-hidden rounded-md border border-border bg-muted/40">
+                              {v.imageUrl ? (
+                                <img
+                                  src={v.imageUrl}
+                                  alt={v.name}
+                                  className="size-full object-cover"
+                                />
+                              ) : (
+                                <ImageIcon className="m-auto mt-3 size-4 text-muted-foreground" />
+                              )}
+                              {checked && (
+                                <span className="absolute right-0.5 top-0.5 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                                  <Check className="size-2.5" />
+                                </span>
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <span className="block truncate text-xs font-semibold text-foreground">
+                                {v.name}
+                              </span>
+                              <div className="mt-0.5 flex items-center gap-1.5 text-[11px]">
+                                <Badge variant="neutral" className="px-1.5 py-0 text-[10px]">
+                                  {v.variantLabel}
+                                </Badge>
+                                <span className="font-mono font-bold text-primary">
+                                  {formatCurrency(v.price)}
+                                </span>
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -411,6 +595,24 @@ const ProductFormFields = ({
                     Tự sinh mã SKU
                   </Button>
                 </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Input
+                  label="Mã nhóm phân loại / dòng sản phẩm"
+                  info="Dùng chung mã này (VD: PEPSI, DASANI) để nhóm các phân loại có ảnh riêng hiển thị cùng nhau trên trang Shop."
+                  placeholder="VD: PEPSI, DASANI..."
+                  error={formState.errors["variantGroup"]}
+                  registration={register("variantGroup")}
+                  className="font-mono uppercase"
+                />
+                <Input
+                  label="Nhãn phân loại hiển thị"
+                  info="Tên ngắn hiện trên nút chọn phân loại (VD: Vị nguyên bản, Zero Calo, 510ml, 1.5L)."
+                  placeholder="VD: Zero Calo, 510ml..."
+                  error={formState.errors["variantLabel"]}
+                  registration={register("variantLabel")}
+                />
               </div>
 
               <TreeSelect

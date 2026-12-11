@@ -32,6 +32,7 @@ import { paths } from "@/config/paths";
 import { useCategories } from "@/features/categories/api/get-categories";
 import { useInventories } from "@/features/inventory/api/get-inventories";
 import { useProduct } from "@/features/products/api/get-product";
+import { useProductVariants } from "@/features/products/api/get-product-variants";
 import { useProducts } from "@/features/products/api/get-products";
 import { useTheme } from "@/hooks/use-theme";
 import type { Category, Product, ProductUnit } from "@/types/api";
@@ -87,6 +88,14 @@ export const ShopProductDetailView = () => {
   const productsQuery = useProducts({ page: 1, size: 200 });
 
   const product: Product | undefined = productQuery.data?.data;
+
+  const variantsQuery = useProductVariants({
+    variantGroup: product?.variantGroup,
+  });
+  const siblingVariants = React.useMemo(
+    () => variantsQuery.data?.data ?? [],
+    [variantsQuery.data],
+  );
 
   const stockMap = React.useMemo(() => {
     const map = new Map<number, number>();
@@ -478,6 +487,58 @@ export const ShopProductDetailView = () => {
                       </div>
                     </div>
                   </div>
+
+                  {/* Variant Selector (Phân loại cùng dòng có ảnh riêng — VD: Pepsi Thường vs Pepsi Zero, Dasani 510ml vs 1.5L) */}
+                  {siblingVariants.length > 1 && (
+                    <div className="mt-5 space-y-2">
+                      <span className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Phân loại sản phẩm ({siblingVariants.length})
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {siblingVariants.map((variant) => {
+                          const isCurrent = variant.id === product.id;
+                          const vUnit = getProductBaseUnit(variant);
+                          const vImg = vUnit?.imageUrl || variant.imageUrl;
+                          return (
+                            <Link
+                              key={variant.id}
+                              to={paths.shopProduct.getHref(
+                                buildProductSlug(variant),
+                              )}
+                              className={cn(
+                                "flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-all",
+                                isCurrent
+                                  ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary"
+                                  : "border-border bg-background text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+                              )}
+                            >
+                              {vImg ? (
+                                <img
+                                  src={vImg}
+                                  alt={variant.variantLabel || variant.name}
+                                  className="size-8 shrink-0 rounded-md object-cover border border-border/60"
+                                />
+                              ) : (
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                                  <Package className="size-3.5" />
+                                </span>
+                              )}
+                              <div className="min-w-0">
+                                <span className="block max-w-[140px] truncate text-xs font-bold">
+                                  {variant.variantLabel || variant.name}
+                                </span>
+                                {vUnit && (
+                                  <span className="block font-mono text-[11px] font-semibold text-primary">
+                                    {formatCurrency(vUnit.price)}
+                                  </span>
+                                )}
+                              </div>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Unit Selector */}
                   {units.length > 0 && (

@@ -10,13 +10,31 @@ export type ScannerProductUnitDTO = {
   isBaseUnit: boolean;
 };
 
+export type ScannerRelatedVariantDTO = {
+  sku: string;
+  barcode?: string;
+  name: string;
+  variantGroup: string;
+  variantLabel: string;
+  price: number;
+  imageUrl?: string | null;
+  exchangeValue: number;
+  unitId?: number;
+  unitName?: string;
+  unitCode?: string;
+  categories?: number[];
+};
+
 export type ScannerProductDTO = {
   name: string;
   sku: string;
+  variantGroup?: string | null;
+  variantLabel?: string | null;
   description?: string;
   imageUrl?: string;
   categories?: number[];
   productUnits?: ScannerProductUnitDTO[];
+  relatedVariants?: ScannerRelatedVariantDTO[];
   specs?: { label: string; value: string }[];
 };
 
@@ -29,7 +47,6 @@ export type ScannerLookupResponse = {
 
 export const getScannerApiBaseUrl = () => {
   if (typeof window !== "undefined") {
-    // Vite dev server proxies /scanner-api -> http://localhost:8000
     return "/scanner-api";
   }
   return "http://localhost:8000";
@@ -52,7 +69,7 @@ export const lookupProductFromScanner = async (
 
   if (!response.ok) {
     throw new Error(
-      `Không thể kết nối dịch vụ quét mã (HTTP ${response.status}). Hãy đảm bảo WMS_SCANNER_QR đang chạy ở cổng 8000.`,
+      `Không thể kết nối dịch vụ quét mã (HTTP ${response.status}). Hãy đảm bảo WMS_SCANNER_QR đang chạy.`,
     );
   }
 

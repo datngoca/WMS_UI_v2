@@ -26,6 +26,8 @@ export const productFormSchema = z
   .object({
     name: z.string().min(1, "Tên sản phẩm không được để trống"),
     sku: z.string().optional().nullable(),
+    variantGroup: z.string().optional().nullable(),
+    variantLabel: z.string().optional().nullable(),
     categories: z
       .array(z.coerce.number())
       .min(1, "Vui lòng chọn ít nhất 1 danh mục sản phẩm"),
@@ -66,6 +68,8 @@ export const createProduct = ({
   return api.post("/products", {
     ...data,
     sku: data.sku?.trim() || null,
+    variantGroup: data.variantGroup?.trim() || null,
+    variantLabel: data.variantLabel?.trim() || null,
     imageUrl: data.imageUrl?.trim() || null,
     description: data.description?.trim() || null,
   });

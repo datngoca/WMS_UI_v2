@@ -109,6 +109,8 @@ export type ProductUnit = {
 export type Product = Entity<{
   sku: string;
   name: string;
+  variantGroup?: string | null;
+  variantLabel?: string | null;
   categories: CategoryRef[];
   description?: string;
   imageUrl?: string;
