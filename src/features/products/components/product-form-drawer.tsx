@@ -17,6 +17,15 @@ import { type FieldError } from "react-hook-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import {
   Form,
   FormDrawer,
   Input,
@@ -939,9 +948,15 @@ export const CreateProduct = () => {
   );
 };
 
-export const UpdateProduct = ({ product }: { product: Product }) => {
+export const UpdateProductDrawer = ({
+  product,
+  onClose,
+}: {
+  product: Product | null;
+  onClose: () => void;
+}) => {
   const { addNotification } = useNotifications();
-  const formId = `update-product-${product.id}`;
+  const formId = product ? `update-product-${product.id}` : "update-product";
 
   const updateMutation = useUpdateProduct({
     mutationConfig: {
@@ -950,45 +965,88 @@ export const UpdateProduct = ({ product }: { product: Product }) => {
           type: "success",
           title: res.message || "Cập nhật sản phẩm thành công",
         });
+        onClose();
       },
     },
   });
 
   return (
-    <FormDrawer
-      size="lg"
-      isDone={updateMutation.isSuccess}
-      triggerButton={
-        <Button
-          size="sm"
-          variant="outline"
-          className="size-8 p-0"
-          aria-label={`Chỉnh sửa sản phẩm ${product.name}`}
-          title="Chỉnh sửa"
-        >
-          <Pen className="size-3.5" />
-        </Button>
-      }
-      title={`Chỉnh sửa: ${product.name}`}
-      description={`Cập nhật thông tin và quy cách đơn vị cho mã ${product.sku}.`}
-      submitButton={
-        <Button
-          form={formId}
-          type="submit"
-          size="sm"
-          isLoading={updateMutation.isPending}
-        >
-          Lưu thay đổi
-        </Button>
-      }
-    >
-      <ProductFormFields
-        formId={formId}
-        initialProduct={product}
-        onSubmit={(values) =>
-          updateMutation.mutate({ productId: product.id, data: values })
+    <Drawer
+      open={Boolean(product)}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
+          onClose();
         }
+      }}
+    >
+      <DrawerContent className="flex h-full w-full flex-col justify-between p-0 sm:max-w-[680px]">
+        <DrawerHeader className="border-b border-border px-6 py-4 text-left">
+          <DrawerTitle className="font-display text-lg font-bold">
+            {product ? `Chỉnh sửa: ${product.name}` : "Chỉnh sửa sản phẩm"}
+          </DrawerTitle>
+          <DrawerDescription>
+            {product
+              ? `Cập nhật thông tin, nhóm phân loại và quy cách đơn vị cho mã ${product.sku}.`
+              : "Cập nhật thông tin sản phẩm."}
+          </DrawerDescription>
+        </DrawerHeader>
+
+        <div className="flex-1 overflow-y-auto px-6 py-5">
+          {product && (
+            <ProductFormFields
+              key={product.id}
+              formId={formId}
+              initialProduct={product}
+              onSubmit={(values) =>
+                updateMutation.mutate({ productId: product.id, data: values })
+              }
+            />
+          )}
+        </div>
+
+        <DrawerFooter className="border-t border-border bg-muted/30 px-6 py-3.5">
+          <DrawerClose asChild>
+            <Button variant="outline" size="sm" type="button">
+              Đóng
+            </Button>
+          </DrawerClose>
+          <Button
+            form={formId}
+            type="submit"
+            size="sm"
+            isLoading={updateMutation.isPending}
+          >
+            Lưu thay đổi
+          </Button>
+        </DrawerFooter>
+      </DrawerContent>
+    </Drawer>
+  );
+};
+
+export const UpdateProduct = ({ product }: { product: Product }) => {
+  const [open, setOpen] = React.useState(false);
+
+  return (
+    <>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="size-8 p-0"
+        aria-label={`Chỉnh sửa sản phẩm ${product.name}`}
+        title="Chỉnh sửa"
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen(true);
+        }}
+      >
+        <Pen className="size-3.5" />
+      </Button>
+      <UpdateProductDrawer
+        product={open ? product : null}
+        onClose={() => setOpen(false)}
       />
-    </FormDrawer>
+    </>
   );
 };

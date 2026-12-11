@@ -15,6 +15,8 @@ export const updateProduct = ({
   return api.put(`/products/${productId}`, {
     ...data,
     sku: data.sku?.trim() || null,
+    variantGroup: data.variantGroup?.trim() || null,
+    variantLabel: data.variantLabel?.trim() || null,
     imageUrl: data.imageUrl?.trim() || null,
     description: data.description?.trim() || null,
   });
