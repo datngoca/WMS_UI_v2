@@ -55,10 +55,28 @@ export const ProductList = () => {
   const deferredKeyword = React.useDeferredValue(keyword);
   const [selectedSlug, setSelectedSlug] = React.useState("");
   const [pageSize, setPageSize] = React.useState(20);
-  const [viewMode, setViewMode] = React.useState<"table" | "grid">("table");
+  const [manualViewMode, setManualViewMode] = React.useState<
+    "table" | "grid" | null
+  >(null);
+  const [isMobileViewport, setIsMobileViewport] = React.useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(max-width: 767px)").matches
+      : false,
+  );
   const [editingProduct, setEditingProduct] = React.useState<Product | null>(
     null,
   );
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const onChange = (e: MediaQueryListEvent) => setIsMobileViewport(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  const viewMode: "table" | "grid" =
+    manualViewMode ?? (isMobileViewport ? "grid" : "table");
 
   const categoriesQuery = useCategories({});
   const flatCategories = React.useMemo(
@@ -194,11 +212,11 @@ export const ProductList = () => {
             </select>
           )}
 
-          {/* Chuyển đổi Bảng / Lưới thẻ */}
+          {/* Chuyển đổi Bảng / Lưới thẻ (Mobile tự mặc định Lưới 2 cột, Máy tính mặc định Bảng) */}
           <div className="inline-flex rounded-lg border border-border bg-card p-0.5 shadow-2xs">
             <button
               type="button"
-              onClick={() => setViewMode("table")}
+              onClick={() => setManualViewMode("table")}
               aria-label="Xem dạng bảng"
               aria-pressed={viewMode === "table"}
               className={cn(
@@ -213,7 +231,7 @@ export const ProductList = () => {
             </button>
             <button
               type="button"
-              onClick={() => setViewMode("grid")}
+              onClick={() => setManualViewMode("grid")}
               aria-label="Xem dạng lưới thẻ"
               aria-pressed={viewMode === "grid"}
               className={cn(
@@ -224,7 +242,7 @@ export const ProductList = () => {
               )}
             >
               <LayoutGrid className="size-3.5" />
-              <span className="hidden sm:inline">Thẻ</span>
+              <span className="hidden sm:inline">Lưới</span>
             </button>
           </div>
         </div>
@@ -426,14 +444,14 @@ export const ProductList = () => {
           }
         />
       ) : isLoading ? (
-        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <div
               key={i}
-              className="space-y-3 rounded-xl border border-border bg-card p-3.5"
+              className="space-y-2.5 rounded-xl border border-border bg-card p-2.5 sm:p-3.5"
             >
-              <Skeleton className="h-32 w-full rounded-lg" />
-              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="aspect-square w-full rounded-lg sm:aspect-[16/10]" />
+              <Skeleton className="h-3.5 w-3/4" />
               <Skeleton className="h-3 w-1/2" />
             </div>
           ))}
@@ -456,9 +474,9 @@ export const ProductList = () => {
           action={!isFiltered ? <CreateProduct /> : undefined}
         />
       ) : (
-        /* Chế độ hiển thị: THẺ LƯỚI (rất tiện trên mobile/PWA & duyệt ảnh nhanh) */
+        /* Chế độ hiển thị: LƯỚI GỌN (2 cột nhỏ gọn trên điện thoại, 3–4 cột trên tablet/desktop) */
         <div className="space-y-4">
-          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-4">
             {filteredProducts.map((entry) => {
               const baseUnit = getBaseUnit(entry);
               const imgSrc = baseUnit?.imageUrl || entry.imageUrl;
@@ -470,7 +488,7 @@ export const ProductList = () => {
                   className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xs transition-all hover:border-primary/40 hover:shadow-md"
                 >
                   {imgSrc ? (
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted/40">
+                    <div className="relative aspect-square w-full overflow-hidden bg-muted/40 sm:aspect-[16/10]">
                       <img
                         src={imgSrc}
                         alt={entry.name}
@@ -480,66 +498,70 @@ export const ProductList = () => {
                       {entry.variantLabel && (
                         <Badge
                           variant="default"
-                          className="absolute left-2.5 top-2.5 bg-background/90 text-foreground backdrop-blur-xs"
+                          className="absolute left-1.5 top-1.5 max-w-[85%] truncate bg-background/90 px-1.5 py-0 text-[10px] text-foreground backdrop-blur-xs sm:left-2.5 sm:top-2.5"
                         >
                           {entry.variantLabel}
                         </Badge>
                       )}
                     </div>
                   ) : (
-                    <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-3.5 py-2.5">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
-                          <Package className="size-4" />
+                    <div className="flex items-center justify-between gap-1.5 border-b border-border/60 bg-muted/25 px-2.5 py-2 sm:px-3.5 sm:py-2.5">
+                      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary sm:size-8">
+                          <Package className="size-3.5 sm:size-4" />
                         </span>
-                        <span className="truncate font-mono text-[11px] font-semibold text-foreground">
+                        <span className="truncate font-mono text-[10px] font-semibold text-foreground sm:text-[11px]">
                           {entry.sku}
                         </span>
                       </div>
                       {entry.variantLabel && (
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge
+                          variant="outline"
+                          className="max-w-[70px] truncate px-1 py-0 text-[9px] sm:max-w-none sm:text-[10px]"
+                        >
                           {entry.variantLabel}
                         </Badge>
                       )}
                     </div>
                   )}
 
-                  <div className="flex flex-1 flex-col p-3.5">
-                    <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <span className="inline-flex items-center gap-1 truncate">
-                        <Tag className="size-3" />
+                  <div className="flex flex-1 flex-col p-2.5 sm:p-3.5">
+                    <div className="mb-1 flex items-center gap-1 text-[10px] text-muted-foreground sm:text-[11px]">
+                      <Tag className="size-2.5 shrink-0 sm:size-3" />
+                      <span className="truncate">
                         {entry.categories?.[0]?.name || "Chưa phân loại"}
                       </span>
-                      {imgSrc && (
-                        <>
-                          <span>•</span>
-                          <span className="font-mono">{entry.sku}</span>
-                        </>
-                      )}
                     </div>
 
                     <h3
-                      className="line-clamp-2 font-display text-sm font-bold leading-snug text-foreground"
+                      className="line-clamp-2 font-display text-xs font-bold leading-snug text-foreground sm:text-sm"
                       title={entry.name}
                     >
                       {entry.name}
                     </h3>
 
-                    {entry.variantGroup && (
-                      <span className="mt-1 inline-flex w-fit items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-primary">
-                        <Layers className="size-2.5" />
-                        {entry.variantGroup}
-                      </span>
-                    )}
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      {imgSrc && (
+                        <span className="truncate font-mono text-[10px] text-muted-foreground">
+                          {entry.sku}
+                        </span>
+                      )}
+                      {entry.variantGroup && (
+                        <span className="inline-flex max-w-full items-center gap-0.5 truncate rounded bg-primary/10 px-1 py-0.5 font-mono text-[9px] font-medium text-primary sm:text-[10px]">
+                          <Layers className="size-2.5 shrink-0" />
+                          <span className="truncate">{entry.variantGroup}</span>
+                        </span>
+                      )}
+                    </div>
 
-                    <div className="mt-auto pt-3">
-                      <div className="flex items-baseline justify-between gap-2 border-t border-border/60 pt-2.5">
-                        <div>
-                          <span className="font-mono text-base font-extrabold text-primary tabular-nums">
+                    <div className="mt-auto pt-2.5 sm:pt-3">
+                      <div className="flex items-baseline justify-between gap-1 border-t border-border/60 pt-2">
+                        <div className="min-w-0 truncate">
+                          <span className="font-mono text-sm font-extrabold text-primary tabular-nums sm:text-base">
                             {baseUnit ? formatCurrency(baseUnit.price) : "—"}
                           </span>
                           {baseUnit?.unit?.name && (
-                            <span className="ml-1 text-[11px] text-muted-foreground">
+                            <span className="ml-0.5 text-[10px] text-muted-foreground sm:text-[11px]">
                               /{baseUnit.unit.name}
                             </span>
                           )}
@@ -547,24 +569,25 @@ export const ProductList = () => {
                         {unitsCount > 1 && (
                           <Badge
                             variant="outline"
-                            className="font-mono text-[10px]"
+                            className="shrink-0 px-1 py-0 font-mono text-[9px] sm:px-1.5 sm:text-[10px]"
                           >
                             {unitsCount} ĐVT
                           </Badge>
                         )}
                       </div>
 
-                      <div className="mt-2.5 flex items-center justify-end gap-1.5">
+                      <div className="mt-2 flex items-center justify-end gap-1 sm:mt-2.5 sm:gap-1.5">
                         <ProductDetailDrawer product={entry} />
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="h-8 gap-1.5 px-2.5 text-xs"
+                          className="h-8 gap-1 px-2 text-xs"
+                          aria-label={`Chỉnh sửa sản phẩm ${entry.name}`}
                           onClick={() => setEditingProduct(entry)}
                         >
                           <Pen className="size-3.5" />
-                          Sửa
+                          <span className="hidden sm:inline">Sửa</span>
                         </Button>
                         <DeleteProduct
                           productId={entry.id}
