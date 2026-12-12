@@ -1,4 +1,4 @@
-const CACHE_NAME = "datngoc-mart-pwa-v1";
+const CACHE_NAME = "datngoc-mart-pwa-v2";
 const PRECACHE_URLS = ["/manifest.webmanifest", "/pwa-192.png", "/pwa-512.png"];
 
 self.addEventListener("install", (event) => {
