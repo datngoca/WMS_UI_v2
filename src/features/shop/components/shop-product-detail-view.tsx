@@ -7,11 +7,13 @@ import {
   ChevronRight,
   Heart,
   Layers,
+  LayoutDashboard,
   Minus,
   Moon,
   Package,
   Plus,
   RotateCcw,
+  ShieldAlert,
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
@@ -29,6 +31,7 @@ import { useNotifications } from "@/components/ui/notifications";
 import { OfflineBanner } from "@/components/ui/offline-banner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { paths } from "@/config/paths";
+import { useCurrentUser } from "@/features/auth/api/login";
 import { useCategories } from "@/features/categories/api/get-categories";
 import { useInventories } from "@/features/inventory/api/get-inventories";
 import { useProduct } from "@/features/products/api/get-product";
@@ -68,6 +71,10 @@ export const ShopProductDetailView = () => {
   const productId = extractProductIdFromSlug(productSlug);
   const { theme, toggleTheme } = useTheme();
   const { addNotification } = useNotifications();
+  const meQuery = useCurrentUser();
+  const isAdmin = Boolean(
+    meQuery.data?.data?.roles?.some((r) => r.name === "ROLE_ADMIN"),
+  );
   const { items: cartItems, wishlistIds, addItem, toggleWishlist } =
     useShopCartStore();
 
@@ -145,6 +152,14 @@ export const ShopProductDetailView = () => {
   const isWishlisted = product ? wishlistIds.includes(product.id) : false;
 
   const handleAddToCart = (openCartAfter = false) => {
+    if (isAdmin) {
+      addNotification({
+        type: "warning",
+        title: "Không được phép mua hàng",
+        message: "Tài khoản Quản trị viên không được phép đặt mua hàng.",
+      });
+      return;
+    }
     if (!product || !activeUnit || isOutOfStock) return;
     const safeQty = Math.min(Math.max(1, quantity), maxSelectableQty);
     addItem(product, activeUnit, safeQty);
@@ -258,20 +273,29 @@ export const ShopProductDetailView = () => {
               )}
             </Button>
 
-            <Button
-              variant="default"
-              size="sm"
-              className="relative gap-2"
-              onClick={() => setCartOpen(true)}
-            >
-              <ShoppingCart className="size-4" />
-              <span className="hidden sm:inline">Giỏ hàng</span>
-              {totalCartCount > 0 && (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-background px-1.5 text-[11px] font-bold text-foreground">
-                  {totalCartCount}
-                </span>
-              )}
-            </Button>
+            {isAdmin ? (
+              <Link to={paths.app.dashboard.getHref()}>
+                <Button variant="default" size="sm" className="gap-2">
+                  <LayoutDashboard className="size-4" />
+                  <span>Trang quản trị</span>
+                </Button>
+              </Link>
+            ) : (
+              <Button
+                variant="default"
+                size="sm"
+                className="relative gap-2"
+                onClick={() => setCartOpen(true)}
+              >
+                <ShoppingCart className="size-4" />
+                <span className="hidden sm:inline">Giỏ hàng</span>
+                {totalCartCount > 0 && (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-background px-1.5 text-[11px] font-bold text-foreground">
+                    {totalCartCount}
+                  </span>
+                )}
+              </Button>
+            )}
           </div>
         </div>
       </header>
@@ -583,6 +607,21 @@ export const ShopProductDetailView = () => {
                   )}
 
                   {/* Quantity & CTAs */}
+                  {isAdmin ? (
+                    <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
+                      <div className="flex items-center gap-2 font-medium">
+                        <ShieldAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span>
+                          Tài khoản Quản trị viên chỉ xem trước sản phẩm và không được đặt mua hàng.
+                        </span>
+                      </div>
+                      <Link to={paths.app.dashboard.getHref()}>
+                        <Button size="sm" variant="outline" className="h-8 text-xs">
+                          Về Trang quản trị
+                        </Button>
+                      </Link>
+                    </div>
+                  ) : (
                   <div className="mt-6 flex flex-wrap items-center gap-3">
                     <div className="flex items-center rounded-xl border border-border bg-background">
                       <button
@@ -649,6 +688,7 @@ export const ShopProductDetailView = () => {
                       />
                     </Button>
                   </div>
+                  )}
                 </div>
 
                 {/* Technical Specifications Table (Extractable for Buyers & AI Search) */}

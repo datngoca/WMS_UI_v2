@@ -112,6 +112,43 @@ export const useCreateOrder = ({
   });
 };
 
+export const createShopOrder = ({
+  data,
+}: {
+  data: CreateOrderInput;
+}): Promise<ApiResponse<Order>> =>
+  api.post("/orders/shop", {
+    customerId: data.customerId ? Number(data.customerId) : null,
+    customerName: data.customerName?.trim() || "Khách lẻ",
+    customerPhone: data.customerPhone?.trim() || null,
+    note: data.note?.trim() || null,
+    items: data.items.map((i) => ({
+      productId: Number(i.productId),
+      quantity: Number(i.quantity),
+      unitPrice: Number(i.unitPrice),
+    })),
+  });
+
+export const useCreateShopOrder = ({
+  mutationConfig,
+}: {
+  mutationConfig?: MutationConfig<typeof createShopOrder>;
+} = {}) => {
+  const queryClient = useQueryClient();
+  const { onSuccess, ...rest } = mutationConfig || {};
+
+  return useMutation({
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
+      queryClient.invalidateQueries({ queryKey: ["inventories"] });
+      queryClient.invalidateQueries({ queryKey: ["customers"] });
+      onSuccess?.(...args);
+    },
+    ...rest,
+    mutationFn: createShopOrder,
+  });
+};
+
 export const cancelOrder = ({
   orderId,
 }: {

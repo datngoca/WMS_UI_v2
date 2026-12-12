@@ -19,6 +19,7 @@ import {
   PackageCheck,
   Plus,
   RotateCcw,
+  ShieldAlert,
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
@@ -312,6 +313,14 @@ export const ShopView = () => {
   };
 
   const handleQuickAdd = (product: Product) => {
+    if (isAdmin) {
+      addNotification({
+        type: "warning",
+        title: "Không được phép mua hàng",
+        message: "Tài khoản Quản trị viên không được phép đặt mua hàng tại cửa hàng.",
+      });
+      return;
+    }
     const stock = stockMap.get(product.id) ?? 0;
     if (stock <= 0) return;
 
@@ -480,25 +489,29 @@ export const ShopView = () => {
                 )}
               </Button>
 
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5 rounded-lg px-2.5"
-                onClick={() =>
-                  navigate(
-                    isLoggedIn
-                      ? paths.app.dashboard.getHref()
-                      : paths.auth.login.getHref(paths.app.dashboard.getHref()),
-                  )
-                }
-                aria-label="Vào trang quản trị kho"
-                title="Vào trang quản trị kho"
-              >
-                <LayoutDashboard className="size-4 text-primary" />
-                <span className="hidden text-xs font-semibold md:inline">
-                  Quản trị
-                </span>
-              </Button>
+              {(!isLoggedIn || isAdmin) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 gap-1.5 rounded-lg px-2.5"
+                  onClick={() =>
+                    navigate(
+                      isAdmin
+                        ? paths.app.dashboard.getHref()
+                        : paths.auth.login.getHref(
+                            paths.app.dashboard.getHref(),
+                          ),
+                    )
+                  }
+                  aria-label="Vào trang quản trị kho"
+                  title="Vào trang quản trị kho"
+                >
+                  <LayoutDashboard className="size-4 text-primary" />
+                  <span className="hidden text-xs font-semibold md:inline">
+                    Quản trị
+                  </span>
+                </Button>
+              )}
 
               <Button
                 variant="outline"
@@ -543,26 +556,32 @@ export const ShopView = () => {
                         @{username}
                       </p>
                     </div>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={() => setMyOrdersOpen(true)}
-                      className="cursor-pointer gap-2 text-xs"
-                    >
-                      <PackageCheck className="size-3.5 text-primary" />
-                      <span>Đơn hàng của tôi</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={() => navigate(paths.app.dashboard.getHref())}
-                      className="cursor-pointer gap-2 text-xs font-semibold text-primary"
-                    >
-                      <LayoutDashboard className="size-3.5" />
-                      <span>
-                        {isAdmin
-                          ? "Vào Trang quản trị kho"
-                          : "Trang quản trị kho"}
-                      </span>
-                    </DropdownMenuItem>
+                    {!isAdmin && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() => setMyOrdersOpen(true)}
+                          className="cursor-pointer gap-2 text-xs"
+                        >
+                          <PackageCheck className="size-3.5 text-primary" />
+                          <span>Đơn hàng của tôi</span>
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                    {isAdmin && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() =>
+                            navigate(paths.app.dashboard.getHref())
+                          }
+                          className="cursor-pointer gap-2 text-xs font-semibold text-primary"
+                        >
+                          <LayoutDashboard className="size-3.5" />
+                          <span>Vào Trang quản trị kho</span>
+                        </DropdownMenuItem>
+                      </>
+                    )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       onClick={handleLogout}
@@ -587,22 +606,48 @@ export const ShopView = () => {
                 </Button>
               )}
 
-              {/* Cart CTA */}
-              <Button
-                size="sm"
-                className="relative h-9 gap-2 rounded-lg px-3 font-semibold"
-                onClick={() => setCartOpen(true)}
-                aria-label={`Mở giỏ hàng (${cartCount} sản phẩm)`}
-              >
-                <ShoppingCart className="size-4" />
-                <span className="hidden sm:inline">Giỏ hàng</span>
-                <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary-foreground/20 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums">
-                  {cartCount}
-                </span>
-              </Button>
+              {/* Cart CTA (ẩn với tài khoản Quản trị viên) */}
+              {!isAdmin && (
+                <Button
+                  size="sm"
+                  className="relative h-9 gap-2 rounded-lg px-3 font-semibold"
+                  onClick={() => setCartOpen(true)}
+                  aria-label={`Mở giỏ hàng (${cartCount} sản phẩm)`}
+                >
+                  <ShoppingCart className="size-4" />
+                  <span className="hidden sm:inline">Giỏ hàng</span>
+                  <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary-foreground/20 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums">
+                    {cartCount}
+                  </span>
+                </Button>
+              )}
             </div>
           </div>
         </header>
+
+        {isAdmin && (
+          <div className="border-b border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs sm:px-6">
+              <div className="flex items-center gap-2 font-medium">
+                <ShieldAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>
+                  Bạn đang xem cửa hàng bằng tài khoản Quản trị viên — chức năng
+                  đặt mua hàng đã được khóa.
+                </span>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                onClick={() => navigate(paths.app.dashboard.getHref())}
+                icon={<LayoutDashboard className="size-3.5" />}
+              >
+                Về Trang quản trị
+              </Button>
+            </div>
+          </div>
+        )}
 
         <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 pb-24 lg:pb-14">
           {/* Category Breadcrumb (khi ở trang danh mục /shop/danh-muc/:slug) */}
@@ -1174,7 +1219,17 @@ export const ShopView = () => {
                               <Eye className="size-3.5" />
                             </Button>
 
-                            {isOutOfStock ? (
+                            {isAdmin ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled
+                                className="h-8 flex-1 text-xs"
+                              >
+                                Chỉ xem (Admin)
+                              </Button>
+                            ) : isOutOfStock ? (
                               <Button
                                 type="button"
                                 variant="outline"
@@ -1350,7 +1405,16 @@ export const ShopView = () => {
                             />
                           </button>
 
-                          {isOutOfStock ? (
+                          {isAdmin ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled
+                              className="h-8 text-xs"
+                            >
+                              Chỉ xem (Admin)
+                            </Button>
+                          ) : isOutOfStock ? (
                             <Button
                               size="sm"
                               variant="outline"
@@ -1628,28 +1692,35 @@ export const ShopView = () => {
                 Hỗ trợ khách hàng
               </h3>
               <ul className="space-y-1.5 text-muted-foreground">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      isLoggedIn
-                        ? setMyOrdersOpen(true)
-                        : setAuthModalOpen(true)
-                    }
-                    className="cursor-pointer hover:text-primary"
-                  >
-                    Lịch sử đơn hàng của tôi
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => setCartOpen(true)}
-                    className="cursor-pointer hover:text-primary"
-                  >
-                    Xem giỏ hàng hiện tại
-                  </button>
-                </li>
+                {!isAdmin && (
+                  <>
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          isLoggedIn
+                            ? setMyOrdersOpen(true)
+                            : setAuthModalOpen(true)
+                        }
+                        className="cursor-pointer hover:text-primary"
+                      >
+                        Lịch sử đơn hàng của tôi
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() => setCartOpen(true)}
+                        className="cursor-pointer hover:text-primary"
+                      >
+                        Xem giỏ hàng hiện tại
+                      </button>
+                    </li>
+                  </>
+                )}
+                {isAdmin && (
+                  <li>Tài khoản Quản trị viên chỉ xem trước cửa hàng</li>
+                )}
               </ul>
             </div>
 
@@ -1658,21 +1729,25 @@ export const ShopView = () => {
                 Hệ thống vận hành
               </h3>
               <ul className="space-y-1.5 text-muted-foreground">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      navigate(
-                        isLoggedIn
-                          ? paths.app.dashboard.getHref()
-                          : paths.auth.login.getHref(),
-                      )
-                    }
-                    className="cursor-pointer hover:text-primary"
-                  >
-                    Cổng Quản trị Kho (WMS Admin)
-                  </button>
-                </li>
+                {(!isLoggedIn || isAdmin) && (
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(
+                          isAdmin
+                            ? paths.app.dashboard.getHref()
+                            : paths.auth.login.getHref(
+                                paths.app.dashboard.getHref(),
+                              ),
+                        )
+                      }
+                      className="cursor-pointer hover:text-primary"
+                    >
+                      Cổng Quản trị Kho (WMS Admin)
+                    </button>
+                  </li>
+                )}
                 <li>Hàng chính hãng, date mới mỗi ngày</li>
                 <li>Đổi trả linh hoạt trong 7 ngày</li>
               </ul>
@@ -1681,7 +1756,7 @@ export const ShopView = () => {
         </footer>
 
         {/* Mobile Floating Cart Bar */}
-        {cartCount > 0 && (
+        {!isAdmin && cartCount > 0 && (
           <div className="fixed inset-x-4 bottom-4 z-30 lg:hidden">
             <button
               type="button"

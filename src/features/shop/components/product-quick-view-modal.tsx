@@ -5,6 +5,7 @@ import {
   Minus,
   Package,
   Plus,
+  ShieldAlert,
   ShoppingCart,
   Tag,
 } from "lucide-react";
@@ -20,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useNotifications } from "@/components/ui/notifications";
+import { useCurrentUser } from "@/features/auth/api/login";
 import type { Product, ProductUnit } from "@/types/api";
 import { cn } from "@/utils/cn";
 import { formatCurrency, formatNumber } from "@/utils/format";
@@ -39,6 +41,10 @@ export const ProductQuickViewModal = ({
 }: ProductQuickViewModalProps) => {
   const { addNotification } = useNotifications();
   const addItem = useShopCartStore((s) => s.addItem);
+  const meQuery = useCurrentUser();
+  const isAdmin = Boolean(
+    meQuery.data?.data?.roles?.some((r) => r.name === "ROLE_ADMIN"),
+  );
 
   const units = React.useMemo(() => product?.productUnits ?? [], [product]);
   const defaultUnit = React.useMemo(
@@ -61,6 +67,14 @@ export const ProductQuickViewModal = ({
   const isOutOfStock = availableStock <= 0;
 
   const handleAdd = () => {
+    if (isAdmin) {
+      addNotification({
+        type: "warning",
+        title: "Không được phép mua hàng",
+        message: "Tài khoản Quản trị viên không được phép đặt mua hàng.",
+      });
+      return;
+    }
     if (isOutOfStock) return;
     addItem(product, activeUnit, quantity);
     addNotification({
@@ -210,6 +224,14 @@ export const ProductQuickViewModal = ({
             </div>
 
             {/* Chọn số lượng & CTA */}
+            {isAdmin ? (
+              <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs font-medium text-amber-700 dark:text-amber-300">
+                <ShieldAlert className="size-4 shrink-0" />
+                <span>
+                  Tài khoản Quản trị viên chỉ xem trước sản phẩm và không được phép mua hàng.
+                </span>
+              </div>
+            ) : (
             <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center">
               <div className="inline-flex items-center rounded-lg border border-input bg-card">
                 <button
@@ -253,6 +275,7 @@ export const ProductQuickViewModal = ({
                   : `Thêm vào giỏ • ${formatCurrency(price * quantity)}`}
               </Button>
             </div>
+            )}
           </div>
         </div>
       </DialogContent>

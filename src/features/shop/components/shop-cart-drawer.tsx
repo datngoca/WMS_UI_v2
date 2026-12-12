@@ -10,6 +10,7 @@ import {
   Minus,
   Package,
   Plus,
+  ShieldAlert,
   ShoppingBag,
   Trash2,
 } from "lucide-react";
@@ -31,7 +32,7 @@ import { Form, Input, Textarea } from "@/components/ui/form";
 import { useNotifications } from "@/components/ui/notifications";
 import { useCurrentUser } from "@/features/auth/api/login";
 import { useAuthStore } from "@/features/auth/store/auth-store";
-import { useCreateOrder } from "@/features/orders/api/orders-api";
+import { useCreateShopOrder } from "@/features/orders/api/orders-api";
 import type { Order } from "@/types/api";
 import { cn } from "@/utils/cn";
 import { formatCurrency, formatDateTime, formatNumber } from "@/utils/format";
@@ -70,6 +71,9 @@ export const ShopCartDrawer = ({
   const isLoggedIn = Boolean(token || refreshToken);
   const meQuery = useCurrentUser();
   const currentUser = meQuery.data?.data;
+  const isAdmin = Boolean(
+    currentUser?.roles?.some((r) => r.name === "ROLE_ADMIN"),
+  );
 
   const [step, setStep] = React.useState<"cart" | "checkout" | "success">(
     "cart",
@@ -86,7 +90,7 @@ export const ShopCartDrawer = ({
   const totalItems = items.reduce((sum, i) => sum + i.quantity, 0);
   const grandTotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
 
-  const createOrderMutation = useCreateOrder({
+  const createOrderMutation = useCreateShopOrder({
     mutationConfig: {
       onSuccess: (res) => {
         setCompletedOrder(res.data);
@@ -117,6 +121,14 @@ export const ShopCartDrawer = ({
   };
 
   const handleCheckoutSubmit = (values: CheckoutFormInput) => {
+    if (isAdmin) {
+      addNotification({
+        type: "warning",
+        title: "Không được phép mua hàng",
+        message: "Tài khoản Quản trị viên không được phép đặt mua hàng tại cửa hàng.",
+      });
+      return;
+    }
     setStockError(null);
 
     const qtyByProd = new Map<number, number>();
@@ -204,6 +216,24 @@ export const ShopCartDrawer = ({
 
         {/* Nội dung theo từng bước */}
         <div className="flex-1 overflow-y-auto px-6 py-5">
+          {isAdmin ? (
+            <EmptyState
+              icon={ShieldAlert}
+              title="Tài khoản Quản trị viên không được mua hàng"
+              description="Tài khoản Admin chỉ dùng để quản trị kho và bán hàng tại quầy POS (/app/pos), không hỗ trợ đặt mua hàng trên cửa hàng online."
+              action={
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleClose(false)}
+                >
+                  Đóng
+                </Button>
+              }
+              className="border-none py-12"
+            />
+          ) : (
+            <>
           {step === "cart" &&
             (items.length === 0 ? (
               <EmptyState
@@ -500,9 +530,12 @@ export const ShopCartDrawer = ({
               </div>
             </div>
           )}
+            </>
+          )}
         </div>
 
         {/* Footer theo từng bước */}
+        {!isAdmin && (
         <DrawerFooter className="border-t border-border bg-muted/25 px-6 py-4">
           {step === "cart" && items.length > 0 && (
             <div className="w-full space-y-3">
@@ -554,6 +587,7 @@ export const ShopCartDrawer = ({
             </Button>
           )}
         </DrawerFooter>
+        )}
       </DrawerContent>
     </Drawer>
   );
