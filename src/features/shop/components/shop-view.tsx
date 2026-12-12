@@ -482,6 +482,26 @@ export const ShopView = () => {
 
               <Button
                 variant="outline"
+                size="sm"
+                className="h-9 gap-1.5 rounded-lg px-2.5"
+                onClick={() =>
+                  navigate(
+                    isLoggedIn
+                      ? paths.app.dashboard.getHref()
+                      : paths.auth.login.getHref(paths.app.dashboard.getHref()),
+                  )
+                }
+                aria-label="Vào trang quản trị kho"
+                title="Vào trang quản trị kho"
+              >
+                <LayoutDashboard className="size-4 text-primary" />
+                <span className="hidden text-xs font-semibold md:inline">
+                  Quản trị
+                </span>
+              </Button>
+
+              <Button
+                variant="outline"
                 size="icon"
                 className="size-9 rounded-lg"
                 onClick={toggleTheme}
@@ -531,18 +551,18 @@ export const ShopView = () => {
                       <PackageCheck className="size-3.5 text-primary" />
                       <span>Đơn hàng của tôi</span>
                     </DropdownMenuItem>
-                    {isAdmin && (
-                      <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          onClick={() => navigate(paths.app.dashboard.getHref())}
-                          className="cursor-pointer gap-2 text-xs font-semibold text-primary"
-                        >
-                          <LayoutDashboard className="size-3.5" />
-                          <span>Vào Trang quản trị kho</span>
-                        </DropdownMenuItem>
-                      </>
-                    )}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() => navigate(paths.app.dashboard.getHref())}
+                      className="cursor-pointer gap-2 text-xs font-semibold text-primary"
+                    >
+                      <LayoutDashboard className="size-3.5" />
+                      <span>
+                        {isAdmin
+                          ? "Vào Trang quản trị kho"
+                          : "Trang quản trị kho"}
+                      </span>
+                    </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       onClick={handleLogout}
